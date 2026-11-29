@@ -54,6 +54,16 @@
     .asset-chart-choose{width:100%;margin:0 0 6px}
     .asset-gain{font-size:12px;font-weight:750;margin:5px 0 0}
     @media(max-width:390px){.asset-invest-value{font-size:17px}}
+    .asset-type-grid{display:grid;gap:8px}
+    .asset-type-row{display:flex;justify-content:space-between;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #e4eaf1}
+    .asset-type-row:last-child{border-bottom:0}
+    .asset-type-row .asset-type-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+    .asset-type-grid label{display:flex;align-items:center;gap:8px;color:#45617a;font-size:13px}
+    .asset-type-grid input[type=checkbox]{width:19px;height:19px;accent-color:#1768b5}
+    .asset-type-month-help{color:#5f7588;font-size:12px;line-height:1.7}
+    .asset-type-row .tag{margin-top:5px}
+    @media(max-width:400px){.asset-type-row{align-items:flex-start;flex-direction:column}.asset-type-row .asset-type-actions{justify-content:flex-start}}
+
 
     @media (max-width:390px){.asset-total{font-size:30px}}
   </style>
@@ -88,7 +98,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">契約データはこの端末のこのWebアプリ内に保存します。別の端末には自動で同期されません。ブラウザのデータ消去や機種変更に備え、定期的にバックアップしてください。</p><div class="button-row"><button class="btn primary" data-action="export">⬇ バックアップ保存</button><button class="btn soft" data-action="import">⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">復元すると現在の全データが置き換わります。確認画面が出ます。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.4 ・ 資産推移・元本・CSV</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.5 ・ 資産種類と過去データの管理</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -124,6 +134,28 @@
         <div id="assets-month-list"></div>
       </div>
       <div class="section-head"><h2>資産一覧</h2><button type="button" class="btn primary" data-asset-action="new">＋ 資産を登録</button></div><div id="assets-list" class="asset-list"></div>
+      <div class="section-head"><h2>資産の種類を管理</h2></div>
+      <div class="card">
+        <p class="help">「現金」「預金」などの種類を自由に追加・名前変更できます。投資に分類する種類には元本・評価損益の入力欄が表示されます。</p>
+        <form id="assets-type-form" class="asset-type-grid">
+          <div class="field"><label for="assets-type-new-name">新しい種類の名前</label><input id="assets-type-new-name" class="input" maxlength="40" required placeholder="例：暗号資産、不動産、金"></div>
+          <label><input type="checkbox" id="assets-type-new-invest">投資元本・評価損益を管理する種類として追加する</label>
+          <button type="submit" class="btn primary">＋ 種類を追加</button>
+        </form>
+        <div id="assets-type-list" style="margin-top:14px"></div>
+      </div>
+      <div class="section-head"><h2>種類別の過去の資産額</h2></div>
+      <div class="card">
+        <div class="field"><label for="assets-type-history-select">対象の種類</label><select id="assets-type-history-select" class="input"></select></div>
+        <div id="assets-type-chart" style="margin-top:12px"></div>
+        <p class="asset-type-month-help">種類ごとの過去月の評価額を登録できます。未記録の月は推測で補いません。ここで入力した種類別金額は、資産全体の過去総額には自動加算されません。</p>
+        <form id="assets-type-month-form" class="asset-input-inline">
+          <div class="field"><label for="assets-type-month">過去の対象月</label><input id="assets-type-month" class="input" type="month" required></div>
+          <div class="field"><label for="assets-type-month-amount">種類別の評価額（円）</label><input id="assets-type-month-amount" class="input" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" required></div>
+          <button type="submit" class="btn soft">過去の種類別評価額を保存</button>
+        </form>
+        <div id="assets-type-month-list"></div>
+      </div>
       <div class="section-head"><h2>資産ごとの評価額推移</h2></div>
       <div class="card">
         <select id="assets-individual-select" class="input asset-chart-choose" aria-label="推移を表示する資産を選択"></select>
@@ -294,6 +326,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=14" defer></script>
+  <script src="assets.js?v=15" defer></script>
 </body>
 </html>
