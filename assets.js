@@ -11,6 +11,70 @@
   const validMoney=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000000;
   const uid=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():'asset-'+Date.now()+'-'+Math.random().toString(36).slice(2);
   const copy=obj=>JSON.parse(JSON.stringify(obj));
+
+ const totalAssets=()=>data.assets.reduce((s,a)=>s+a.amount,0);
+ function recordSnapshot(){
+   const date=today(),total=totalAssets();
+   if(!Array.isArray(data.snapshots))data.snapshots=[];
+   const found=data.snapshots.find(s=>s.date===date);
+   if(found)found.total=total;
+   else data.snapshots.push({date,total});
+   data.snapshots.sort((a,b)=>a.date.localeCompare(b.date));
+   if(data.snapshots.length>1800)data.snapshots=data.snapshots.slice(-1800);
+ }
+ function plusMonths(month,n){
+   const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7))-1+n,1));
+   return d.toISOString().slice(0,7);
+ }
+ const monthlyPoints=()=>new Map((data.snapshots||[]).filter(x=>x.date<=today()).map(s=>[s.date.slice(0,7),s]));
+ function compareRender(){
+   const byMonth=monthlyPoints(),current=today().slice(0,7);
+   function show(id,reference,description){
+     const base=byMonth.get(reference),now=byMonth.get(current);
+     if(!now||!base){$(id).textContent='比較データなし';$(id+'-detail').textContent=(!now?'今月':reference==='prev'?'前月':'比較対象月')+'の記録がありません';return;}
+     const diff=now.total-base.total;
+     const sign=diff>0?'+':'';
+     const percentage=base.total===0?'割合：算出不可':`${sign}${(100*diff/base.total).toFixed(1)}%`;
+     const node=$(id);node.textContent=sign+money(diff);node.classList.toggle('positive',diff>0);node.classList.toggle('negative',diff<0);
+     $(id+'-detail').textContent=percentage+' ・ 比較対象 '+base.date;
+   }
+   show('assets-mom',plusMonths(current,-1),'前月');
+   show('assets-yoy',plusMonths(current,-12),'前年同月');
+ }
+ function renderChart(){
+   const monthsMap=monthlyPoints(),now=today().slice(0,7);
+   const range=$('assets-chart-range').value||'12';
+   const raw=[...monthsMap.keys()].sort();
+   const start=range==='all'?(raw[0]||now):plusMonths(now,-Number(range)+1);
+   const months=[];
+   for(let m=start;m<=now&&months.length<1200;m=plusMonths(m,1))months.push(m);
+   const points=months.map((month,i)=>({month,index:i,snapshot:monthsMap.get(month)||null}));
+   const observed=points.filter(x=>x.snapshot);
+   if(!observed.length){$('assets-chart').innerHTML='<div class="empty">表示期間に資産評価額の記録がありません。</div>';return;}
+   const values=observed.map(p=>p.snapshot.total);
+   let min=Math.min(...values),max=Math.max(...values);
+   const padValue=Math.max(100,Math.round((max-min)*.16),Math.round(max*.07));
+   min=Math.max(0,min-padValue);max+=padValue;
+   if(max===min)max=min+1;
+   const left=66,right=18,top=18,bottom=46,width=680,height=256,plotWidth=width-left-right,plotHeight=height-top-bottom;
+   const x=i=>left+(months.length===1?plotWidth/2:i*plotWidth/(months.length-1));
+   const y=value=>top+plotHeight-(value-min)/(max-min)*plotHeight;
+   let path='',prev=-10;
+   for(const p of observed){path+=(p.index===prev+1?' L':' M')+x(p.index).toFixed(1)+','+y(p.snapshot.total).toFixed(1);prev=p.index;}
+   const axes=Array.from({length:4},(_,i)=>{
+     const value=min+(max-min)*i/3,yy=y(value);
+     return `<line x1="${left}" x2="${width-right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="#e3edf6" stroke-width="1"/><text x="${left-7}" y="${(yy+4).toFixed(1)}" text-anchor="end" fill="#758ca2" font-size="11">${Math.round(value/10000).toLocaleString('ja-JP')}万</text>`;
+   }).join('');
+   const step=months.length<=12?2:Math.max(3,Math.ceil(months.length/8));
+   const ticks=months.map((m,i)=>{
+     if(i%step!==0&&i!==months.length-1)return '';
+     const label=m.slice(5)==='01'||i===0?`${Number(m.slice(0,4))}年${Number(m.slice(5))}月`:`${Number(m.slice(5))}月`;
+     return `<text x="${x(i).toFixed(1)}" y="${height-13}" text-anchor="middle" fill="#758ca2" font-size="11">${label}</text>`;
+   }).join('');
+   const dots=observed.map(p=>`<circle cx="${x(p.index).toFixed(1)}" cy="${y(p.snapshot.total).toFixed(1)}" r="4.4" fill="#1768b5" stroke="white" stroke-width="1.5"><title>${p.snapshot.date}：${money(p.snapshot.total)}</title></circle>`).join('');
+   $('assets-chart').innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="資産総額の月別推移。記録のない月は線をつなぎません。" style="width:100%;height:auto;display:block">${axes}<path d="${path}" fill="none" stroke="#1768b5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}${ticks}</svg>`;
+ }
+
   function validate(obj){
     if(!obj||obj.version!==1||!Array.isArray(obj.assets)||obj.assets.length>1000)throw Error('資産バックアップの形式が不正です。');
     const ids=new Set();
@@ -19,9 +83,16 @@
       ids.add(a.id);
       for(const h of a.history)if(!h||!isDate(h.date)||!validMoney(h.from)||!validMoney(h.to))throw Error('変更履歴が不正です。');
     }
-    return {version:1,assets:obj.assets};
+    const snapshots=obj.snapshots===undefined?[]:obj.snapshots;
+    if(!Array.isArray(snapshots)||snapshots.length>1800)throw Error('資産推移の記録形式が不正です。');
+    const dates=new Set();
+    for(const entry of snapshots){
+      if(!entry||!isDate(entry.date)||!validMoney(entry.total)||dates.has(entry.date))throw Error('資産推移の記録に不正な値があります。');
+      dates.add(entry.date);
+    }
+    return {version:1,assets:obj.assets,snapshots:[...snapshots].sort((a,b)=>a.date.localeCompare(b.date))};
   }
-  let data={version:1,assets:[]},ready=true;
+  let data={version:1,assets:[],snapshots:[]},ready=true;
   try{
     const raw=localStorage.getItem(KEY);if(raw)data=validate(JSON.parse(raw));
     localStorage.setItem('__asset_storage_test__','1');localStorage.removeItem('__asset_storage_test__');
@@ -31,7 +102,8 @@
     try{localStorage.setItem(KEY,JSON.stringify(data));return true;}catch(err){ready=false;$('assets-warning').hidden=false;return false;}
   }
   function notify(msg){const t=$('toast');t.textContent=msg;t.hidden=false;setTimeout(()=>{if(t.textContent===msg)t.hidden=true;},3200);}
-  function commit(before,msg){
+  function commit(before,msg,shouldRecord=true){
+    if(shouldRecord)recordSnapshot();
     if(!save()){data=before;renderAssets();notify('保存できませんでした。保存設定を確認してください。');return false;}
     renderAssets();notify(msg);return true;
   }
@@ -39,6 +111,7 @@
     const items=data.assets;
     $('assets-total').textContent=money(items.reduce((sum,a)=>sum+a.amount,0));
     $('assets-count').textContent=items.length+'件';
+    compareRender();renderChart();
     const sorted=[...items].sort((a,b)=>TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||a.name.localeCompare(b.name,'ja'));
     $('assets-list').innerHTML=sorted.length?sorted.map(a=>`
       <article class="item"><div class="item-header"><div><h3>${esc(a.name)}</h3><span class="tag blue">${esc(a.type)}</span></div><div class="item-price">${money(a.amount)}</div></div>
@@ -91,6 +164,7 @@
     const b=e.target.closest('[data-asset-action]');if(!b)return;
     const act=b.dataset.assetAction,id=b.dataset.id,a=data.assets.find(x=>x.id===id);
     if(act==='new')openForm();
+    if(act==='snapshot'){const before=copy(data);commit(before,'本日の資産総額を記録しました。');}
     if(act==='close')closeForm();
     if(act==='edit'&&a)openForm(id);
     if(act==='history'&&a){const panel=$('asset-history-'+id);panel.hidden=!panel.hidden;if(!panel.hidden)panel.innerHTML=`<div class="history"><h4>${esc(a.name)}の変更履歴</h4>${a.history.length?a.history.slice().reverse().map(h=>`<div class="history-entry"><b>${esc(h.date)}</b>${money(h.from)} → ${money(h.to)}</div>`).join(''):'<div class="tiny muted">履歴はありません。</div>'}</div>`;}
@@ -107,10 +181,16 @@
     try{
       const incoming=validate(JSON.parse(await file.text()));
       if(!confirm(`現在の資産 ${data.assets.length} 件をバックアップの ${incoming.assets.length} 件に置き換えますか？\n現在のデータは先にバックアップしてください。`))return;
-      const before=copy(data);data=incoming;commit(before,'資産を復元しました。');
+      const before=copy(data);data=incoming;commit(before,'資産を復元しました。',false);
     }catch(err){alert('資産を復元できませんでした。\n'+err.message);}
   });
   $('assets-modal').addEventListener('click',e=>{if(e.target===$('assets-modal'))closeForm();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('assets-modal').hidden)closeForm();});
+  $('assets-chart-range').addEventListener('change',renderChart);
+  if(data.assets.length>0&&data.snapshots.length===0&&ready){
+    recordSnapshot();
+    if(!save()){$('assets-warning').hidden=false;}
+  }
   renderAssets();
+  changeMode('assets');
 })();
