@@ -139,9 +139,9 @@
       <div class="section-head"><h2>カテゴリーの設定</h2></div>
       <div class="card"><div id="category-settings"></div><div style="height:12px"></div><div class="field"><label for="new-category">カテゴリーを追加</label><div class="button-row"><input id="new-category" class="input" placeholder="例：仕事・学習" maxlength="40" style="flex:1;min-width:160px"><button class="btn primary" data-action="add-category">追加</button></div></div></div>
       <div class="section-head"><h2>バックアップ・復元</h2></div>
-      <div class="card"><p class="privacy">契約データはこの端末のこのWebアプリ内に保存します。別の端末には自動で同期されません。ブラウザのデータ消去や機種変更に備え、定期的にバックアップしてください。</p><div class="button-row"><button class="btn primary" data-action="export">⬇ バックアップ保存</button><button class="btn soft" data-action="import">⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">復元すると現在の全データが置き換わります。確認画面が出ます。</p></div>
+      <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.8 ・ シンプルダッシュボード</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.9 ・ 一括バックアップ</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -229,12 +229,13 @@
       </div>
       <div class="section-head"><h2>種類別の内訳</h2></div><div id="assets-breakdown" class="card"></div>
       <div class="section-head"><h2>評価額の変更履歴</h2></div><div id="assets-history" class="card"></div>
-      <div class="section-head"><h2>資産データのバックアップ・復元</h2></div>
+      <div class="section-head"><h2>一括バックアップ・復元</h2></div>
       <div class="card">
-        <p class="asset-description">資産情報は端末内にだけ保存され、固定費とは別にバックアップします。更新後は資産バックアップも保存してください。</p>
-        <div class="button-row"><button class="btn primary" data-asset-action="export">⬇ 資産バックアップ</button><button class="btn soft" data-asset-action="import">⬆ 資産を復元</button></div>
+        <p class="asset-description">資産と固定費の全データを、ここからまとめて保存・復元できます。</p>
+        <div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div>
         <input type="file" id="assets-import-file" accept=".json,application/json" hidden>
-        <p class="help">復元すると現在の資産情報を置き換えます。固定費データには影響しません。</p>
+        <input type="file" id="combined-backup-file" accept=".json,application/json" hidden>
+        <p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p>
       </div>
       <div class="section-head"><h2>Excel・CSVの入出力</h2></div>
       <div class="card">
@@ -381,9 +382,15 @@
       el('edit-modal').addEventListener('click',e=>{if(e.target===el('edit-modal'))closeModal();});
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('edit-modal').hidden)closeModal();});
       window.addEventListener('focus',render);document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
+      window.fixedCostBackupBridge=Object.freeze({
+        key:KEY,
+        read(){if(!storageReady)throw Error('固定費データを正常に読み込めていません。');return validate(snapshotState());},
+        validate,
+        adopt(next){state=next;storageReady=true;el('storage-warning').hidden=true;render();}
+      });
       render();
     })();
   </script>
-  <script src="assets.js?v=17" defer></script>
+  <script src="assets.js?v=19" defer></script>
 </body>
 </html>
