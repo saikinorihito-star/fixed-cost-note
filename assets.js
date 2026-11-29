@@ -410,7 +410,7 @@
     try{
       const incoming=validate(JSON.parse(await file.text()));
       if(!confirm(`現在の資産 ${data.assets.length} 件をバックアップの ${incoming.assets.length} 件に置き換えますか？\n現在のデータは先にバックアップしてください。`))return;
-      const before=copy(data);data=incoming;if(data.assets.length&&data.snapshots.length===0)recordSnapshot();commit(before,'資産を復元しました。',false);
+      const before=copy(data);data=incoming;if(data.assets.length&&(data.snapshots.length===0||data.assets.some(a=>!a.monthly.length)))recordSnapshot();commit(before,'資産を復元しました。',false);
     }catch(err){alert('資産を復元できませんでした。\n'+err.message);}
   });
   $('assets-modal').addEventListener('click',e=>{if(e.target===$('assets-modal'))closeForm();});
