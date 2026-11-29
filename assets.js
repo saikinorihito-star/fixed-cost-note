@@ -580,7 +580,7 @@ function installCombinedBackup(){
   const FORMAT='fixed-cost-asset-note';
   const MAX_BYTES=24*1024*1024;
   const buttons=[...document.querySelectorAll('[data-backup-action]')];
-  let busy=false;
+  let busy=false,locked=false;
   const setBusy=value=>{busy=value;buttons.forEach(b=>b.disabled=value);};
   function readAssets(){
     if(!ready)throw Error('資産データを正常に読み込めていません。');
@@ -617,7 +617,7 @@ function installCombinedBackup(){
         catch(e){rollbackOK=false;}
       }
       if(!rollbackOK){
-        setBusy(true);
+        locked=true;setBusy(true);
         throw Error('保存に失敗し、元のデータへの復旧も確認できませんでした。アプリを再読み込みし、保存済みのバックアップを確認してください。');
       }
       throw Error('保存に失敗したため、変更を取り消しました。端末の空き容量や保存設定を確認してください。');
@@ -628,8 +628,9 @@ function installCombinedBackup(){
       if(next.asset)adoptAssets(next.asset);
     }catch(err){
       alert('データは保存されましたが画面の更新に失敗しました。アプリを再読み込みしてください。');
-      window.location.reload();
+      locked=true;setBusy(true);window.location.reload();return false;
     }
+    return true;
   }
   function download(){
     const backup={format:FORMAT,version:1,exportedAt:new Date().toISOString(),fixedCosts:fixed.read(),assetData:readAssets()};
@@ -659,10 +660,10 @@ function installCombinedBackup(){
       const label=next.cost&&next.asset?'固定費と資産の両方':next.cost?'固定費のみ（資産は変更しません）':'資産のみ（固定費は変更しません）';
       const counts=[next.cost?'契約 '+next.cost.contracts.length+'件':'',next.asset?'資産 '+next.asset.assets.length+'件':''].filter(Boolean).join('・');
       if(!confirm(label+'を復元します。\nバックアップ内：'+counts+'\n対象の現在データは、履歴や種類設定も含めて置き換わります。\n復元前の一括バックアップは保存済みですか？'))return;
-      saveBoth(next);
+      if(!saveBoth(next))return;
       notify(label+'の復元が完了しました。');
     }catch(err){alert('復元できませんでした。\n'+err.message);}
-    finally{setBusy(false);}
+    finally{if(!locked)setBusy(false);}
   });
   setBusy(false);
 }
