@@ -37,6 +37,14 @@
     .assets-compare{min-width:0;padding:14px;margin-bottom:4px}
     .assets-compare-amount{font-size:19px;font-weight:850;overflow-wrap:anywhere;margin:10px 0 5px;font-variant-numeric:tabular-nums}
     .assets-compare-amount.positive{color:#137953}.assets-compare-amount.negative{color:#b13d4a}
+    .asset-dashboard{padding:16px 16px 14px}
+    .asset-dashboard .asset-total{font-size:clamp(32px,8.5vw,45px);margin:6px 0 14px;line-height:1.2}
+    .asset-dashboard .assets-compare-grid{gap:9px}
+    .asset-dashboard .assets-compare{border-radius:13px;background:#fffdfdce;border:1px solid #e4eef7;padding:12px 11px;margin:0;min-width:0}
+    .asset-dashboard .assets-compare-amount{font-size:clamp(15px,4.7vw,21px);line-height:1.4;margin:7px 0 4px}
+    .asset-dashboard .assets-compare .help{overflow-wrap:anywhere}
+    .asset-dashboard-foot{font-size:12px;color:#5f7790;margin:12px 0 0}
+
     .assets-chart-range{width:auto;max-width:48%;font-size:12px;padding:8px;border-radius:9px}
     #assets-chart svg{overflow:visible}
     #assets-chart .empty{padding:30px 10px}
@@ -98,15 +106,29 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">契約データはこの端末のこのWebアプリ内に保存します。別の端末には自動で同期されません。ブラウザのデータ消去や機種変更に備え、定期的にバックアップしてください。</p><div class="button-row"><button class="btn primary" data-action="export">⬇ バックアップ保存</button><button class="btn soft" data-action="import">⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">復元すると現在の全データが置き換わります。確認画面が出ます。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.5 ・ 資産種類と過去データの管理</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.6 ・ 起動時サマリーを改善</p></div>
     </section>
   
     <section id="assets-screen" hidden>
-      <div class="card summary">
-        <p class="summary-title">登録した資産の合計評価額</p><div class="big asset-total" id="assets-total">¥0</div>
-        <div class="stat-row"><div class="stat"><span>資産の件数</span><b id="assets-count">0件</b></div><div class="stat"><span>更新方式</span><b style="font-size:15px">手入力</b></div></div>
-        <p class="help">日本円で入力した評価額の合計です。株価や口座残高は自動取得しません。過去データは記録開始日以降のみ蓄積します。</p>
+      <div class="card summary asset-dashboard" aria-label="資産サマリー">
+        <p class="summary-title">総資産</p>
+        <div class="big asset-total" id="assets-total" aria-live="polite">¥0</div>
+        <div class="assets-compare-grid" aria-label="資産総額の増減">
+          <div class="assets-compare">
+            <p class="summary-title">前月比</p>
+            <div class="assets-compare-amount" id="assets-mom">比較データなし</div>
+            <p class="help" id="assets-mom-detail">前月の記録がありません</p>
+          </div>
+          <div class="assets-compare">
+            <p class="summary-title">前年比（前年同月）</p>
+            <div class="assets-compare-amount" id="assets-yoy">比較データなし</div>
+            <p class="help" id="assets-yoy-detail">前年同月の記録がありません</p>
+          </div>
+        </div>
+        <p class="asset-dashboard-foot">登録資産 <strong id="assets-count">0件</strong> ・ 更新方式：手入力</p>
+        <p class="help">記録がない月の前月比・前年比は算出しません。入出金を含む総資産の増減です。</p>
       </div>
+      <div id="assets-warning" class="alert" hidden role="alert">資産データの読み込み・保存に失敗しています。既存データを上書きせずバックアップを確認してください。</div>
       <div class="card" id="assets-invest-summary">
         <h3 style="font-size:15px;margin:0 0 12px">投資元本・評価損益</h3>
         <div class="asset-invest-grid">
@@ -115,11 +137,6 @@
           <div class="stat" style="grid-column:1/-1"><span>評価損益・損益率</span><div class="asset-invest-value" id="assets-invest-gain">未登録</div><div class="tiny muted" id="assets-invest-rate"></div></div>
         </div>
         <p class="help" id="assets-invest-note">株式・投資信託・債券について、元本を登録した資産だけを集計します。実現損益・配当・税金・手数料は反映しません。</p>
-      </div>
-      <div id="assets-warning" class="alert" hidden role="alert">資産データの読み込み・保存に失敗しています。既存データを上書きせずバックアップを確認してください。</div>
-      <div class="assets-compare-grid">
-        <div class="card assets-compare"><p class="summary-title">前月比</p><div class="assets-compare-amount" id="assets-mom">比較データなし</div><p class="help" id="assets-mom-detail">前月の記録がありません</p></div>
-        <div class="card assets-compare"><p class="summary-title">前年同月比</p><div class="assets-compare-amount" id="assets-yoy">比較データなし</div><p class="help" id="assets-yoy-detail">前年同月の記録がありません</p></div>
       </div>
       <div class="section-head"><h2>資産総額の推移</h2><select id="assets-chart-range" class="input assets-chart-range" aria-label="グラフの表示期間"><option value="12">直近12か月</option><option value="24">直近24か月</option><option value="all">全期間</option></select></div>
       <div class="card"><div id="assets-chart" aria-live="polite"></div><p class="help">金額の変更・資産の追加・削除時に総額を記録します。変化がない月も「本日の総額を記録」を押すと記録できます。グラフは各月の最後の記録を使用し、記録がない月は補完しません。</p><button type="button" class="btn small soft" data-asset-action="snapshot">＋ 本日の総額を記録</button><p class="help">前月比・前年同月比は月内の最新記録同士の比較です。入出金も含む資産総額の変化であり、投資の運用成績ではありません。</p></div>
