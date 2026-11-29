@@ -573,6 +573,100 @@
     recordSnapshot();
     if(!save()){$('assets-warning').hidden=false;}
   }
+function installCombinedBackup(){
+  const fixed=window.fixedCostBackupBridge;
+  const input=$('combined-backup-file');
+  if(!fixed||!input)return; // Old cached HTML continues to use separate backup controls.
+  const FORMAT='fixed-cost-asset-note';
+  const MAX_BYTES=24*1024*1024;
+  const buttons=[...document.querySelectorAll('[data-backup-action]')];
+  let busy=false;
+  const setBusy=value=>{busy=value;buttons.forEach(b=>b.disabled=value);};
+  function readAssets(){
+    if(!ready)throw Error('資産データを正常に読み込めていません。');
+    return validate(copy(data));
+  }
+  function adoptAssets(next){
+    data=next;ready=true;$('assets-warning').hidden=true;
+    syncTypes();renderAssets();
+  }
+  function decode(obj){
+    if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('JSONの形式が正しくありません。');
+    if(Object.prototype.hasOwnProperty.call(obj,'format')){
+      if(obj.format!==FORMAT||obj.version!==1||!obj.fixedCosts||!obj.assetData)throw Error('一括バックアップの形式が不正です。');
+      return {cost:fixed.validate(obj.fixedCosts),asset:validate(obj.assetData)};
+    }
+    const hasCost=Array.isArray(obj.contracts)||Array.isArray(obj.categories);
+    const hasAsset=Array.isArray(obj.assets);
+    if(hasCost===hasAsset)throw Error('バックアップの種類を判別できません。');
+    return hasCost?{cost:fixed.validate(obj)}:{asset:validate(obj)};
+  }
+  function saveBoth(next){
+    // Validate and serialize all intended data before the first write.
+    const writes=[];
+    if(next.cost)writes.push({key:fixed.key,value:JSON.stringify(next.cost)});
+    if(next.asset)writes.push({key:KEY,value:JSON.stringify(next.asset)});
+    for(const item of writes)item.old=localStorage.getItem(item.key);
+    const done=[];
+    try{
+      for(const item of writes){localStorage.setItem(item.key,item.value);done.push(item);}
+    }catch(err){
+      let rollbackOK=true;
+      for(const item of done.reverse()){
+        try{if(item.old===null)localStorage.removeItem(item.key);else localStorage.setItem(item.key,item.old);}
+        catch(e){rollbackOK=false;}
+      }
+      if(!rollbackOK){
+        setBusy(true);
+        throw Error('保存に失敗し、元のデータへの復旧も確認できませんでした。アプリを再読み込みし、保存済みのバックアップを確認してください。');
+      }
+      throw Error('保存に失敗したため、変更を取り消しました。端末の空き容量や保存設定を確認してください。');
+    }
+    // Only replace in-memory data after all storage writes succeed.
+    try{
+      if(next.cost)fixed.adopt(next.cost);
+      if(next.asset)adoptAssets(next.asset);
+    }catch(err){
+      alert('データは保存されましたが画面の更新に失敗しました。アプリを再読み込みしてください。');
+      window.location.reload();
+    }
+  }
+  function download(){
+    const backup={format:FORMAT,version:1,exportedAt:new Date().toISOString(),fixedCosts:fixed.read(),assetData:readAssets()};
+    const json=JSON.stringify(backup,null,2);
+    const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+    if(blob.size>MAX_BYTES)throw Error('バックアップが24MBを超えています。');
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='固定費・資産ノート_一括バックアップ_'+today()+'.json';
+    document.body.appendChild(link);
+    try{link.click();}finally{link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);}
+    notify('固定費と資産の一括バックアップを作成しました。ファイルへの保存を確認してください。');
+  }
+  document.addEventListener('click',e=>{
+    const button=e.target.closest('[data-backup-action]');
+    if(!button||busy)return;
+    if(button.dataset.backupAction==='import'){input.click();return;}
+    if(button.dataset.backupAction==='export'){
+      try{download();}catch(err){alert('バックアップを作成できませんでした。\n'+err.message);}
+    }
+  });
+  input.addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';if(!file||busy)return;
+    setBusy(true);
+    try{
+      if(file.size>MAX_BYTES)throw Error('24MB以内のJSONファイルを選んでください。');
+      const next=decode(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
+      const label=next.cost&&next.asset?'固定費と資産の両方':next.cost?'固定費のみ（資産は変更しません）':'資産のみ（固定費は変更しません）';
+      const counts=[next.cost?'契約 '+next.cost.contracts.length+'件':'',next.asset?'資産 '+next.asset.assets.length+'件':''].filter(Boolean).join('・');
+      if(!confirm(label+'を復元します。\nバックアップ内：'+counts+'\n対象の現在データは、履歴や種類設定も含めて置き換わります。\n復元前の一括バックアップは保存済みですか？'))return;
+      saveBoth(next);
+      notify(label+'の復元が完了しました。');
+    }catch(err){alert('復元できませんでした。\n'+err.message);}
+    finally{setBusy(false);}
+  });
+  setBusy(false);
+}
   renderAssets();
   changeMode('assets');
+  installCombinedBackup();
 })();
