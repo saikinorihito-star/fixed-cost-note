@@ -31,11 +31,11 @@
    const byMonth=monthlyPoints(),current=today().slice(0,7);
    function show(id,reference,description){
      const base=byMonth.get(reference),now=byMonth.get(current);
-     if(!now||!base){$(id).textContent='比較データなし';$(id+'-detail').textContent=(!now?'今月':reference==='prev'?'前月':'比較対象月')+'の記録がありません';return;}
+     if(!now||!base){$(id).textContent='比較データなし';$(id).classList.toggle('positive',false);$(id).classList.toggle('negative',false);$(id+'-detail').textContent=(!now?'今月':description)+'の記録がありません';return;}
      const diff=now.total-base.total;
      const sign=diff>0?'+':'';
      const percentage=base.total===0?'割合：算出不可':`${sign}${(100*diff/base.total).toFixed(1)}%`;
-     const node=$(id);node.textContent=sign+money(diff);node.classList.toggle('positive',diff>0);node.classList.toggle('negative',diff<0);
+     const node=$(id);node.textContent=diff<0?'−'+money(Math.abs(diff)):sign+money(diff);node.classList.toggle('positive',diff>0);node.classList.toggle('negative',diff<0);
      $(id+'-detail').textContent=percentage+' ・ 比較対象 '+base.date;
    }
    show('assets-mom',plusMonths(current,-1),'前月');
@@ -63,7 +63,7 @@
    for(const p of observed){path+=(p.index===prev+1?' L':' M')+x(p.index).toFixed(1)+','+y(p.snapshot.total).toFixed(1);prev=p.index;}
    const axes=Array.from({length:4},(_,i)=>{
      const value=min+(max-min)*i/3,yy=y(value);
-     return `<line x1="${left}" x2="${width-right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="#e3edf6" stroke-width="1"/><text x="${left-7}" y="${(yy+4).toFixed(1)}" text-anchor="end" fill="#758ca2" font-size="11">${Math.round(value/10000).toLocaleString('ja-JP')}万</text>`;
+     return `<line x1="${left}" x2="${width-right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="#e3edf6" stroke-width="1"/><text x="${left-7}" y="${(yy+4).toFixed(1)}" text-anchor="end" fill="#758ca2" font-size="11">${value>=100000000?(value/100000000).toFixed(1)+'億':value>=10000?(value/10000).toFixed(1)+'万':Math.round(value).toLocaleString('ja-JP')+'円'}</text>`;
    }).join('');
    const step=months.length<=12?2:Math.max(3,Math.ceil(months.length/8));
    const ticks=months.map((m,i)=>{
@@ -164,7 +164,7 @@
     const b=e.target.closest('[data-asset-action]');if(!b)return;
     const act=b.dataset.assetAction,id=b.dataset.id,a=data.assets.find(x=>x.id===id);
     if(act==='new')openForm();
-    if(act==='snapshot'){const before=copy(data);commit(before,'本日の資産総額を記録しました。');}
+    if(act==='snapshot'){if(!data.assets.length){notify('資産を登録してから総額を記録してください。');return;}const before=copy(data);commit(before,'本日の資産総額を記録しました。');}
     if(act==='close')closeForm();
     if(act==='edit'&&a)openForm(id);
     if(act==='history'&&a){const panel=$('asset-history-'+id);panel.hidden=!panel.hidden;if(!panel.hidden)panel.innerHTML=`<div class="history"><h4>${esc(a.name)}の変更履歴</h4>${a.history.length?a.history.slice().reverse().map(h=>`<div class="history-entry"><b>${esc(h.date)}</b>${money(h.from)} → ${money(h.to)}</div>`).join(''):'<div class="tiny muted">履歴はありません。</div>'}</div>`;}
@@ -181,7 +181,7 @@
     try{
       const incoming=validate(JSON.parse(await file.text()));
       if(!confirm(`現在の資産 ${data.assets.length} 件をバックアップの ${incoming.assets.length} 件に置き換えますか？\n現在のデータは先にバックアップしてください。`))return;
-      const before=copy(data);data=incoming;commit(before,'資産を復元しました。',false);
+      const before=copy(data);data=incoming;if(data.assets.length&&data.snapshots.length===0)recordSnapshot();commit(before,'資産を復元しました。',false);
     }catch(err){alert('資産を復元できませんでした。\n'+err.message);}
   });
   $('assets-modal').addEventListener('click',e=>{if(e.target===$('assets-modal'))closeForm();});
