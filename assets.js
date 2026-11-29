@@ -542,7 +542,7 @@
     if(file.size>2000000){notify('2MB以内のバックアップを選んでください。');return;}
     try{
       const incoming=validate(JSON.parse(await file.text()));
-      if(!confirm(`現在の資産 ${data.assets.length} 件をバックアップの ${incoming.assets.length} 件に置き換えますか？\n現在のデータは先にバックアップしてください。`))return;
+      if(!confirm(`現在の資産 ${data.assets.length} 件・種類設定・種類別の過去月記録を、バックアップ内の資産 ${incoming.assets.length} 件と設定にすべて置き換えますか？\n現在のデータは先にバックアップしてください。`))return;
       const before=copy(data);data=incoming;syncTypes();
       if(data.assets.length&&(data.snapshots.length===0||data.assets.some(a=>!a.monthly.length)))recordSnapshot();
       commit(before,'資産を復元しました。',false);
