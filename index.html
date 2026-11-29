@@ -44,6 +44,47 @@
     .asset-dashboard .assets-compare-amount{font-size:clamp(15px,4.7vw,21px);line-height:1.4;margin:7px 0 4px}
     .asset-dashboard .assets-compare .help{overflow-wrap:anywhere}
     .asset-dashboard-foot{font-size:12px;color:#5f7790;margin:12px 0 0}
+    /* v1.8 asset-first dashboard */
+    body.assets-mode{background:#f3f6fa}
+    body.assets-mode .top{padding:14px 0 25px}
+    body.assets-mode .top h1{font-size:19px;margin:3px 0 0}
+    body.assets-mode .subbrand{display:none}
+    body.assets-mode .top-mark{width:37px;height:37px;border-radius:12px;font-size:21px}
+    body.assets-mode .main{margin-top:-9px}
+    body.assets-mode .mode-tabs{background:#e7edf5;border-radius:14px;margin-bottom:14px}
+    .asset-home-overview{margin-bottom:14px}
+    .asset-home-hero{background:linear-gradient(125deg,#1d3b5b 0%,#172c47 75%,#10243b 100%);border:1px solid #324e6b;border-radius:20px;padding:20px 19px 18px;color:#fff;box-shadow:0 9px 24px #1734521f}
+    .asset-home-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .asset-home-eyebrow{font-size:10px;font-weight:800;letter-spacing:.17em;color:#b4cce5}
+    .asset-home-count{font-size:11px;color:#c8d9eb;white-space:nowrap}
+    .asset-home-count strong{color:#fff;font-weight:800}
+    .asset-home-label{font-weight:700;font-size:13px;color:#c5d9ed;margin:0}
+    .asset-home-total{font-size:clamp(29px,8.6vw,47px);font-weight:850;letter-spacing:-.045em;line-height:1.2;overflow-wrap:anywhere;margin:7px 0 6px;font-variant-numeric:tabular-nums}
+    .asset-home-subtitle{margin:0;font-size:11px;color:#bbd0e4}
+    .asset-home-overview .assets-compare-grid{gap:10px;margin-top:10px}
+    .asset-home-overview .assets-compare{border-radius:15px;padding:15px 13px 13px;box-shadow:0 4px 15px #1a365210;min-width:0;margin:0;display:flex;flex-direction:column}
+    .asset-home-compare-label{font-size:13px;font-weight:800;color:#3f5a75;margin:0;line-height:1.35}
+    .asset-home-compare-label span{font-size:10px;color:#8293a5;font-weight:500}
+    .asset-home-overview .assets-compare-amount{font-size:clamp(14px,4.4vw,23px);line-height:1.4;margin:9px 0 5px;font-weight:850;letter-spacing:-.025em;overflow-wrap:anywhere}
+    .asset-home-overview .assets-compare .help{margin-top:auto;font-size:10px;line-height:1.45;overflow-wrap:anywhere}
+    .asset-home-chart-card{padding:16px 15px 14px;border-radius:17px}
+    .asset-home-chart-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 7px}
+    .asset-home-chart-heading h2{font-size:16px;margin:2px 0 0;letter-spacing:-.025em}
+    .asset-home-section-kicker{font-size:9px;color:#8a9bae;letter-spacing:.13em;font-weight:800}
+    .asset-home-chart-card .assets-chart-range{width:auto;max-width:44%;font-size:12px;padding:8px 7px}
+    .asset-home-chart-card #assets-chart svg{width:100%;height:auto;display:block}
+    .asset-home-chart-card #assets-chart .empty{padding:20px 8px}
+    .asset-home-chart-actions{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin-top:9px}
+    .asset-home-chart-hint{font-size:10px;color:#8495a7}
+    .asset-home-chart-card>.help{font-size:10px;margin-top:11px}
+    @media(max-width:390px){
+      .asset-home-hero{padding:17px 15px}
+      .asset-home-overview .assets-compare{padding:12px 10px}
+      .asset-home-overview .assets-compare-amount{font-size:clamp(13px,4.2vw,18px)}
+      .asset-home-compare-label{font-size:12px}
+      .asset-home-chart-card{padding:14px 11px}
+    }
+
 
     .assets-chart-range{width:auto;max-width:48%;font-size:12px;padding:8px;border-radius:9px}
     #assets-chart svg{overflow:visible}
@@ -100,31 +141,48 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">契約データはこの端末のこのWebアプリ内に保存します。別の端末には自動で同期されません。ブラウザのデータ消去や機種変更に備え、定期的にバックアップしてください。</p><div class="button-row"><button class="btn primary" data-action="export">⬇ バックアップ保存</button><button class="btn soft" data-action="import">⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">復元すると現在の全データが置き換わります。確認画面が出ます。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.7 ・ 元本・評価損益を非表示</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.8 ・ シンプルダッシュボード</p></div>
     </section>
   
     <section id="assets-screen" hidden>
-      <div class="card summary asset-dashboard" aria-label="資産サマリー">
-        <p class="summary-title">総資産</p>
-        <div class="big asset-total" id="assets-total" aria-live="polite">¥0</div>
-        <div class="assets-compare-grid" aria-label="資産総額の増減">
-          <div class="assets-compare">
-            <p class="summary-title">前月比</p>
+      <div class="asset-home-overview" aria-label="資産ダッシュボード">
+        <div class="asset-home-hero">
+          <div class="asset-home-hero-top">
+            <span class="asset-home-eyebrow">TOTAL ASSETS</span>
+            <span class="asset-home-count">登録資産 <strong id="assets-count">0件</strong></span>
+          </div>
+          <p class="asset-home-label">総資産</p>
+          <div class="asset-home-total" id="assets-total" aria-live="polite">¥0</div>
+          <p class="asset-home-subtitle">登録済みの資産評価額の合計</p>
+        </div>
+        <div class="assets-compare-grid" aria-label="総資産の前月比・前年比">
+          <div class="card assets-compare">
+            <p class="asset-home-compare-label">前月比</p>
             <div class="assets-compare-amount" id="assets-mom">比較データなし</div>
             <p class="help" id="assets-mom-detail">前月の記録がありません</p>
           </div>
-          <div class="assets-compare">
-            <p class="summary-title">前年比（前年同月）</p>
+          <div class="card assets-compare">
+            <p class="asset-home-compare-label">前年比 <span>（前年同月）</span></p>
             <div class="assets-compare-amount" id="assets-yoy">比較データなし</div>
             <p class="help" id="assets-yoy-detail">前年同月の記録がありません</p>
           </div>
         </div>
-        <p class="asset-dashboard-foot">登録資産 <strong id="assets-count">0件</strong> ・ 更新方式：手入力</p>
-        <p class="help">記録がない月の前月比・前年比は算出しません。入出金を含む総資産の増減です。</p>
       </div>
       <div id="assets-warning" class="alert" hidden role="alert">資産データの読み込み・保存に失敗しています。既存データを上書きせずバックアップを確認してください。</div>
-      <div class="section-head"><h2>資産総額の推移</h2><select id="assets-chart-range" class="input assets-chart-range" aria-label="グラフの表示期間"><option value="12">直近12か月</option><option value="24">直近24か月</option><option value="all">全期間</option></select></div>
-      <div class="card"><div id="assets-chart" aria-live="polite"></div><p class="help">金額の変更・資産の追加・削除時に総額を記録します。変化がない月も「本日の総額を記録」を押すと記録できます。グラフは各月の最後の記録を使用し、記録がない月は補完しません。</p><button type="button" class="btn small soft" data-asset-action="snapshot">＋ 本日の総額を記録</button><p class="help">前月比・前年同月比は月内の最新記録同士の比較です。入出金も含む資産総額の変化であり、投資の運用成績ではありません。</p></div>
+      <section class="card asset-home-chart-card" aria-labelledby="asset-home-chart-heading">
+        <div class="asset-home-chart-heading">
+          <div><span class="asset-home-section-kicker">ASSET TREND</span><h2 id="asset-home-chart-heading">資産総額の推移</h2></div>
+          <select id="assets-chart-range" class="input assets-chart-range" aria-label="グラフの表示期間">
+            <option value="12">直近12か月</option><option value="24">直近24か月</option><option value="all">全期間</option>
+          </select>
+        </div>
+        <div id="assets-chart" aria-live="polite"></div>
+        <div class="asset-home-chart-actions">
+          <button type="button" class="btn soft small" data-asset-action="snapshot">＋ 本日の総額を記録</button>
+          <span class="asset-home-chart-hint">手入力の評価額を記録</span>
+        </div>
+        <p class="help">月内の最新記録を表示。記録のない月は補完せず、前月比・前年比は総資産の増減として計算します。</p>
+      </section>
       <div class="section-head"><h2>過去の月末資産額を登録</h2></div>
       <div class="card">
         <form id="assets-month-form" class="asset-input-inline">
