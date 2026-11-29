@@ -335,11 +335,65 @@
     return {before,additions,updates};
   }
 
+
+  let selectedType='';
+  function renderTypeSettings(){
+    $('assets-type-list').innerHTML=TYPES.map(type=>{
+      const number=data.assets.filter(a=>a.type===type).length;
+      const historyCount=data.typeMonthly.filter(p=>p.type===type).length;
+      const blocked=number>0||historyCount>0||TYPES.length===1;
+      return '<div class="asset-type-row"><div><b>'+esc(type)+'</b><div class="tiny muted">'+number+'件の資産・'+historyCount+'か月の過去記録</div>'+
+        (INVEST.has(type)?'<span class="tag blue">投資元本を管理</span>':'')+
+        '</div><div class="asset-type-actions">'+
+        '<button type="button" class="btn small soft" data-asset-action="type-rename" data-type="'+esc(type)+'">名前変更</button>'+
+        '<button type="button" class="btn small soft" data-asset-action="type-toggle" data-type="'+esc(type)+'">'+(INVEST.has(type)?'投資対象を解除':'投資対象にする')+'</button>'+
+        '<button type="button" class="btn small danger" data-asset-action="type-delete" data-type="'+esc(type)+'"'+(blocked?' disabled title="使用中・過去記録のある種類や最後の1種類は削除できません"':'')+'>削除</button></div></div>';
+    }).join('');
+    if(!TYPES.includes(selectedType))selectedType=TYPES[0];
+    const choices=TYPES.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('');
+    const select=$('assets-type-history-select');
+    if(select.innerHTML!==choices)select.innerHTML=choices;
+    select.value=selectedType;
+    renderTypeHistory();
+  }
+  function renderTypeHistory(){
+    const type=selectedType;
+    const manual=data.typeMonthly.filter(p=>p.type===type).sort((a,b)=>a.month.localeCompare(b.month));
+    const current=today().slice(0,7);
+    const monthly=new Map(manual.filter(p=>p.month<current).map(p=>[p.month,{month:p.month,amount:p.amount,source:'manual'}]));
+    const currentTotal=data.assets.filter(a=>a.type===type).reduce((sum,a)=>sum+a.amount,0);
+    monthly.set(current,{month:current,amount:currentTotal,source:'auto'});
+    const range=$('assets-chart-range').value||'12';
+    const recordedMonths=[...monthly.keys()].sort();
+    const start=range==='all'?(recordedMonths[0]||current):plusMonths(current,-Number(range)+1);
+    const slots=[];
+    for(let month=start;month<=current&&slots.length<1200;month=plusMonths(month,1))slots.push(month);
+    const observed=slots.map((month,i)=>({month,index:i,entry:monthly.get(month)})).filter(x=>x.entry);
+    if(!observed.length)$('assets-type-chart').innerHTML='<div class="empty">この期間の種類別評価額はありません。</div>';
+    else{
+      const values=observed.map(o=>o.entry.amount),lo=Math.min(...values),hi=Math.max(...values);
+      const pad=Math.max(100,(hi-lo)*.16,hi*.06),bottom=Math.max(0,lo-pad),top=hi+pad||1;
+      const W=680,H=226,L=68,R=16,T=18,B=42;
+      const x=i=>L+(slots.length===1?(W-L-R)/2:(W-L-R)*i/(slots.length-1));
+      const y=n=>T+(H-T-B)*(1-(n-bottom)/(top-bottom));
+      const axis=Array.from({length:4},(_,i)=>{const val=bottom+(top-bottom)*i/3,py=y(val);const label=val>=1e8?(val/1e8).toFixed(1)+'億':val>=1e4?(val/1e4).toFixed(1)+'万':Math.round(val)+'円';return '<line x1="'+L+'" x2="'+(W-R)+'" y1="'+py+'" y2="'+py+'" stroke="#e3edf5"/><text x="'+(L-6)+'" y="'+(py+4)+'" text-anchor="end" font-size="11" fill="#72889e">'+label+'</text>';}).join('');
+      const path=observed.map((o,i)=>((i&&o.index===observed[i-1].index+1)?' L':' M')+x(o.index).toFixed(1)+','+y(o.entry.amount).toFixed(1)).join('');
+      const ticks=slots.map((m,i)=>i%Math.max(2,Math.ceil(slots.length/7))===0||i===slots.length-1?'<text x="'+x(i)+'" y="'+(H-12)+'" text-anchor="middle" fill="#71869a" font-size="11">'+Number(m.slice(5))+'月</text>':'').join('');
+      const dots=observed.map(o=>'<circle cx="'+x(o.index)+'" cy="'+y(o.entry.amount)+'" r="4.5" fill="#1768b5" stroke="white" stroke-width="1.5"><title>'+esc(o.month)+'：'+money(o.entry.amount)+(o.entry.source==='manual'?'（過去の手動入力）':'（現在の登録額）')+'</title></circle>').join('');
+      $('assets-type-chart').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(type)+'の種類別資産推移" style="display:block;width:100%;height:auto">'+axis+'<path d="'+path+'" stroke="#1768b5" stroke-width="3" fill="none" stroke-linecap="round"/>'+ticks+dots+'</svg>';
+    }
+    const sorted=manual.slice().reverse();
+    $('assets-type-month-list').innerHTML=sorted.length?sorted.map(p=>'<div class="asset-manual-line"><div><strong>'+esc(p.month)+'</strong><div class="tiny muted">'+money(p.amount)+'</div></div><div class="button-row">'+
+      '<button type="button" class="btn small soft" data-asset-action="type-month-edit" data-type="'+esc(type)+'" data-month="'+esc(p.month)+'">編集</button>'+
+      '<button type="button" class="btn small danger" data-asset-action="type-month-delete" data-type="'+esc(type)+'" data-month="'+esc(p.month)+'">削除</button>'+
+      '</div></div>').join(''):'<p class="help">この種類の過去の月は未登録です。</p>';
+  }
+
   function renderAssets(){
     const items=data.assets;
     $('assets-total').textContent=money(items.reduce((sum,a)=>sum+a.amount,0));
     $('assets-count').textContent=items.length+'件';
-    compareRender();renderChart();renderInvestment();renderHistorical();renderIndividualTrend();
+    compareRender();renderChart();renderInvestment();renderHistorical();renderIndividualTrend();renderTypeSettings();
     const sorted=[...items].sort((a,b)=>TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||a.name.localeCompare(b.name,'ja'));
     $('assets-list').innerHTML=sorted.length?sorted.map(a=>`
       <article class="item"><div class="item-header"><div><h3>${esc(a.name)}</h3><span class="tag blue">${esc(a.type)}</span></div><div class="item-price">${money(a.amount)}</div></div>
@@ -396,6 +450,56 @@
     const switcher=e.target.closest('[data-mode-view]');if(switcher){changeMode(switcher.dataset.modeView);return;}
     const b=e.target.closest('[data-asset-action]');if(!b)return;
     const act=b.dataset.assetAction,id=b.dataset.id,a=data.assets.find(x=>x.id===id);
+    if(act==='type-rename'){
+      const old=b.dataset.type;
+      if(!TYPES.includes(old))return;
+      const entered=prompt('資産の種類の新しい名前を入力してください。',old);
+      if(entered===null)return;
+      const name=entered.trim();
+      if(!name||name.length>40||(name!==old&&TYPES.includes(name))){notify('重複しない40文字以内の名前を入力してください。');return;}
+      if(name===old)return;
+      const before=copy(data);
+      data.types=data.types.map(t=>t===old?name:t);
+      data.investmentTypes=data.investmentTypes.map(t=>t===old?name:t);
+      data.assets.forEach(a=>{if(a.type===old)a.type=name;});
+      data.typeMonthly.forEach(p=>{if(p.type===old)p.type=name;});
+      if(selectedType===old)selectedType=name;
+      commit(before,'種類名を変更しました。',false);
+    }
+    if(act==='type-toggle'){
+      const type=b.dataset.type;
+      if(!TYPES.includes(type))return;
+      const investment=INVEST.has(type);
+      if(investment&&data.assets.some(a=>a.type===type&&a.costBasis!==null)){
+        notify('元本が登録されている資産があります。元本を未登録に変更してから解除してください。');return;
+      }
+      const before=copy(data);
+      data.investmentTypes=investment?data.investmentTypes.filter(t=>t!==type):[...data.investmentTypes,type];
+      commit(before,investment?'投資対象の設定を解除しました。':'投資対象に設定しました。',false);
+    }
+    if(act==='type-delete'){
+      const type=b.dataset.type;
+      if(!TYPES.includes(type))return;
+      if(TYPES.length<=1||data.assets.some(a=>a.type===type)||data.typeMonthly.some(p=>p.type===type)){
+        notify('使用中・過去記録がある種類、または最後の1種類は削除できません。');return;
+      }
+      if(!confirm('資産の種類「'+type+'」を削除しますか？'))return;
+      const before=copy(data);
+      data.types=data.types.filter(t=>t!==type);
+      data.investmentTypes=data.investmentTypes.filter(t=>t!==type);
+      commit(before,'資産の種類を削除しました。',false);
+    }
+    if(act==='type-month-edit'){
+      const type=b.dataset.type,month=b.dataset.month,p=data.typeMonthly.find(x=>x.type===type&&x.month===month);
+      if(p){selectedType=type;$('assets-type-history-select').value=type;$('assets-type-month').value=month;$('assets-type-month-amount').value=p.amount;renderTypeHistory();}
+    }
+    if(act==='type-month-delete'){
+      const type=b.dataset.type,month=b.dataset.month,p=data.typeMonthly.find(x=>x.type===type&&x.month===month);
+      if(p&&confirm('「'+type+'」の'+month+'の過去記録を削除しますか？')){
+        const before=copy(data);data.typeMonthly=data.typeMonthly.filter(x=>!(x.type===type&&x.month===month));
+        commit(before,'種類別の過去記録を削除しました。',false);
+      }
+    }
     if(act==='new')openForm();
     if(act==='month-edit'){const p=data.monthlyManual.find(x=>x.month===b.dataset.month);if(p){$('assets-month').value=p.month;$('assets-month-total').value=p.total;}}
     if(act==='month-delete'){const p=data.monthlyManual.find(x=>x.month===b.dataset.month);if(p&&confirm('過去'+p.month+'の資産総額の手動記録を削除しますか？')){const before=copy(data);data.monthlyManual=data.monthlyManual.filter(x=>x.month!==p.month);commit(before,'月末資産額の記録を削除しました。',false);}}
@@ -446,14 +550,48 @@
   });
   $('assets-modal').addEventListener('click',e=>{if(e.target===$('assets-modal'))closeForm();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('assets-modal').hidden)closeForm();});
-  $('assets-chart-range').addEventListener('change',()=>{renderChart();renderIndividualTrend();});
+  $('assets-chart-range').addEventListener('change',()=>{renderChart();renderIndividualTrend();renderTypeHistory();});
   $('assets-type').addEventListener('change',showCostBasis);
   $('assets-individual-select').addEventListener('change',e=>{selectedAssetId=e.target.value;renderIndividualTrend();});
+  $('assets-type-history-select').addEventListener('change',e=>{selectedType=e.target.value;renderTypeHistory();});
   const pastMonth=previousMonth();
   $('assets-month').max=pastMonth;
   $('assets-individual-month').max=pastMonth;
+  $('assets-type-month').max=pastMonth;
   $('assets-month').value=pastMonth;
   $('assets-individual-month').value=pastMonth;
+  $('assets-type-month').value=pastMonth;
+
+  $('assets-type-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const name=$('assets-type-new-name').value.trim(),invest=$('assets-type-new-invest').checked;
+    if(!name||name.length>40||TYPES.includes(name)||TYPES.length>=100){
+      notify('種類名は40文字以内・重複なしで登録してください。');return;
+    }
+    const before=copy(data);
+    data.types.push(name);
+    if(invest)data.investmentTypes.push(name);
+    if(commit(before,'資産の種類を追加しました。',false)){
+      $('assets-type-new-name').value='';
+      $('assets-type-new-invest').checked=false;
+    }
+  });
+  $('assets-type-month-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const type=selectedType,month=$('assets-type-month').value,raw=$('assets-type-month-amount').value;
+    const amount=Number(raw);
+    if(!TYPES.includes(type)||!validMonth(month)||month>=today().slice(0,7)||raw.trim()===''||!validMoney(amount)){
+      notify('種類・過去の月・評価額を確認してください。');return;
+    }
+    const before=copy(data),existing=data.typeMonthly.find(p=>p.type===type&&p.month===month);
+    if(existing)existing.amount=amount;
+    else{
+      if(data.typeMonthly.length>=5000){notify('種類別の過去記録が上限に達しました。');return;}
+      data.typeMonthly.push({type,month,amount});
+    }
+    data.typeMonthly.sort((a,b)=>a.month.localeCompare(b.month)||a.type.localeCompare(b.type,'ja'));
+    if(commit(before,month+'の種類別資産額を保存しました。',false))$('assets-type-month-amount').value='';
+  });
   $('assets-month-form').addEventListener('submit',e=>{
     e.preventDefault();const month=$('assets-month').value,total=Number($('assets-month-total').value);
     if(!validMonth(month)||month>=today().slice(0,7)||!validMoney(total)){notify('過去の月と有効な資産総額を入力してください。');return;}
