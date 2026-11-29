@@ -216,6 +216,96 @@
     if(!yes)$('assets-cost-basis').value='';
   }
 
+
+  const CSV_HEADERS=['資産名','種類','評価額（円）','評価日','投資元本（円）','メモ'];
+  const csvSafeText=s=>{const value=String(s??'');return /^[\s]*[=+\-@]/.test(value)?"'"+value:value;};
+  const csvQuote=s=>'"'+csvSafeText(s).replace(/"/g,'""')+'"';
+  const csvUnquoteValue=s=>s.startsWith("'")&&/^[\s]*[=+\-@]/.test(s.slice(1))?s.slice(1):s;
+  function downloadCSV(){
+    const lines=[CSV_HEADERS,...data.assets.map(a=>[a.name,a.type,String(a.amount),a.date,a.costBasis===null?'':String(a.costBasis),a.note])]
+      .map(row=>row.map(csvQuote).join(',')).join('\r\n');
+    const blob=new Blob(['\uFEFF'+lines+'\r\n'],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='資産ノート_一覧_'+today()+'.csv';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+    notify('資産一覧のCSVを作成しました。');
+  }
+  function parseCSV(text){
+    const rows=[];let row=[],field='',inQuote=false,justClosed=false;
+    const pushField=()=>{row.push(field);field='';justClosed=false;};
+    const pushRow=()=>{pushField();if(row.some(c=>c.trim()!==''))rows.push(row);row=[];if(rows.length>1001)throw Error('CSVの行数が上限を超えています。');};
+    for(let i=0;i<text.length;i++){
+      const c=text[i];
+      if(inQuote){
+        if(c==='"'){if(text[i+1]==='"'){field+='"';i++;}else{inQuote=false;justClosed=true;}}
+        else field+=c;
+      }else if(c==='"'){
+        if(field!==''||justClosed)throw Error('CSVの引用符が不正です。');
+        inQuote=true;
+      }else if(c===','){pushField();}
+      else if(c==='\n'){pushRow();}
+      else if(c==='\r'){
+        if(text[i+1]==='\n')i++;
+        pushRow();
+      }else{
+        if(justClosed)throw Error('引用符の後に不正な文字があります。');
+        field+=c;
+      }
+    }
+    if(inQuote)throw Error('閉じられていないCSVの引用符があります。');
+    if(field!==''||row.length)pushRow();
+    return rows;
+  }
+  const parseWholeMoney=value=>/^\d+$/.test(value.trim())?Number(value.trim()):NaN;
+  function parseAssetsCSV(text){
+    const rows=parseCSV(text.replace(/^\uFEFF/,''));
+    if(rows.length<2)throw Error('CSVには見出しと1行以上の資産が必要です。');
+    const head=rows.shift().map(x=>x.trim());
+    const idx=CSV_HEADERS.map(h=>head.indexOf(h));
+    if(idx.some(i=>i<0)||new Set(idx).size!==idx.length)throw Error('必要なCSV列が不足しています。CSV出力したファイルを使用してください。');
+    const keys=new Set();
+    return rows.map((r,i)=>{
+      if(r.length!==head.length)throw Error((i+2)+'行目の列数が一致しません。');
+      const val=n=>r[idx[n]];
+      const name=csvUnquoteValue(val(0)).trim(),type=val(1).trim(),
+        amount=parseWholeMoney(val(2)),date=val(3).trim(),principal=val(4).trim(),
+        costBasis=principal===''?null:parseWholeMoney(principal),
+        note=csvUnquoteValue(val(5));
+      if(!name||name.length>120||!TYPES.includes(type)||!validMoney(amount)||!isDate(date)||
+          note.length>600||(costBasis!==null&&(!INVEST.has(type)||!validMoney(costBasis))))
+        throw Error((i+2)+'行目の値が不正です。資産名、種類、金額、日付、元本を確認してください。');
+      const key=type+'\u0000'+name.toLocaleLowerCase('ja');
+      if(keys.has(key))throw Error((i+2)+'行目の資産名と種類が重複しています。');
+      keys.add(key);
+      return {name,type,amount,date,costBasis,note,key};
+    });
+  }
+  function applyAssetsCSV(rows){
+    const before=copy(data);
+    let additions=0,updates=0;
+    const oldMap=new Map();
+    for(const a of data.assets){
+      const key=a.type+'\u0000'+a.name.toLocaleLowerCase('ja');
+      if(oldMap.has(key))throw Error('既存資産に同じ名前・種類の重複があります。CSVの取込前に整理してください。');
+      oldMap.set(key,a);
+    }
+    if(data.assets.length+rows.filter(x=>!oldMap.has(x.key)).length>1000)
+      throw Error('登録できる資産は1000件までです。');
+    for(const r of rows){
+      const a=oldMap.get(r.key);
+      if(a){
+        updates++;
+        if(a.amount!==r.amount){a.history.push({date:today(),from:a.amount,to:r.amount});if(a.history.length>200)a.history=a.history.slice(-200);}
+        Object.assign(a,{name:r.name,type:r.type,amount:r.amount,date:r.date,costBasis:r.costBasis,note:r.note});
+      }else{
+        additions++;
+        data.assets.push({id:uid(),name:r.name,type:r.type,amount:r.amount,date:r.date,costBasis:r.costBasis,note:r.note,history:[],monthly:[]});
+      }
+    }
+    return {before,additions,updates};
+  }
+
   function renderAssets(){
     const items=data.assets;
     $('assets-total').textContent=money(items.reduce((sum,a)=>sum+a.amount,0));
@@ -288,11 +378,31 @@
     if(act==='edit'&&a)openForm(id);
     if(act==='history'&&a){const panel=$('asset-history-'+id);panel.hidden=!panel.hidden;if(!panel.hidden)panel.innerHTML=`<div class="history"><h4>${esc(a.name)}の変更履歴</h4>${a.history.length?a.history.slice().reverse().map(h=>`<div class="history-entry"><b>${esc(h.date)}</b>${money(h.from)} → ${money(h.to)}</div>`).join(''):'<div class="tiny muted">履歴はありません。</div>'}</div>`;}
     if(act==='delete'&&a&&confirm(`「${a.name}」とその変更履歴を削除しますか？`)){const before=copy(data);data.assets=data.assets.filter(x=>x.id!==id);commit(before,'資産を削除しました。');}
+    if(act==='csv-export')downloadCSV();
+    if(act==='csv-import')$('assets-csv-import-file').click();
     if(act==='export'){
       const blob=new Blob([JSON.stringify({...data,exportedAt:new Date().toISOString()},null,2)],{type:'application/json;charset=utf-8'});
       const u=URL.createObjectURL(blob),link=document.createElement('a');link.href=u;link.download='資産ノート_バックアップ_'+today()+'.json';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);notify('資産バックアップを作成しました。');
     }
     if(act==='import')$('assets-import-file').click();
+  });
+  $('assets-csv-import-file').addEventListener('change',async e=>{
+    const file=e.target.files[0];e.target.value='';if(!file)return;
+    if(file.size>2000000){notify('2MB以内のCSVを選んでください。');return;}
+    try{
+      const bytes=await file.arrayBuffer();
+      let text=new TextDecoder('utf-8').decode(bytes);
+      if(text.includes('\uFFFD'))text=new TextDecoder('shift_jis').decode(bytes);
+      const records=parseAssetsCSV(text);
+      const existing=new Set(data.assets.map(a=>a.type+'\u0000'+a.name.toLocaleLowerCase('ja')));
+      const additions=records.filter(x=>!existing.has(x.key)).length;
+      const changes=records.length-additions;
+      if(!confirm('CSVから'+records.length+'件を読み込みます。\n新規：'+additions+'件、更新：'+changes+'件\n既存のほかの資産は削除しません。\n履歴の保全のためJSONバックアップは保存済みですか？'))return;
+      const {before}=applyAssetsCSV(records);
+      commit(before,'CSVから'+records.length+'件を登録・更新しました。');
+    }catch(err){
+      alert('CSVを取り込めませんでした。\n'+err.message);
+    }
   });
   $('assets-import-file').addEventListener('change',async e=>{
     const file=e.target.files[0];e.target.value='';if(!file)return;
