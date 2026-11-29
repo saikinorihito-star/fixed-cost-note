@@ -18,6 +18,7 @@
   const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   const isDate=s=>{if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const t=Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===s;};
   const validMoney=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000000;
+  const validTotal=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000000000000;
   const uid=()=>typeof crypto!=='undefined'&&crypto.randomUUID?crypto.randomUUID():'asset-'+Date.now()+'-'+Math.random().toString(36).slice(2);
   const copy=obj=>JSON.parse(JSON.stringify(obj));
 
@@ -119,14 +120,14 @@
     if(!Array.isArray(snapshots)||snapshots.length>1800)throw Error('資産推移の記録形式が不正です。');
     const dates=new Set();
     for(const entry of snapshots){
-      if(!entry||!isDate(entry.date)||!validMoney(entry.total)||dates.has(entry.date))throw Error('資産推移の記録に不正な値があります。');
+      if(!entry||!isDate(entry.date)||!validTotal(entry.total)||dates.has(entry.date))throw Error('資産推移の記録に不正な値があります。');
       dates.add(entry.date);
     }
     const monthlyManual=obj.monthlyManual===undefined?[]:obj.monthlyManual;
     if(!Array.isArray(monthlyManual)||monthlyManual.length>240)throw Error('過去の資産総額の記録が不正です。');
     const manualMonths=new Set();
     for(const p of monthlyManual){
-      if(!p||!validMonth(p.month)||!validMoney(p.total)||manualMonths.has(p.month))throw Error('過去の資産総額の形式が不正です。');
+      if(!p||!validMonth(p.month)||!validTotal(p.total)||manualMonths.has(p.month))throw Error('過去の資産総額の形式が不正です。');
       manualMonths.add(p.month);
     }
     for(const a of obj.assets){
@@ -147,7 +148,7 @@
     if(!Array.isArray(typeMonthly)||typeMonthly.length>5000)throw Error('種類別の過去記録が多すぎます。');
     const pairs=new Set();
     for(const p of typeMonthly){
-      if(!p||!types.includes(p.type)||!validMonth(p.month)||!validMoney(p.amount))throw Error('種類別の過去記録が不正です。');
+      if(!p||!types.includes(p.type)||!validMonth(p.month)||!validTotal(p.amount))throw Error('種類別の過去記録が不正です。');
       const key=p.type+'\u0000'+p.month;
       if(pairs.has(key))throw Error('種類別の過去記録が重複しています。');
       pairs.add(key);
@@ -163,14 +164,17 @@
     INVEST.clear();
     for(const t of data.investmentTypes)INVEST.add(t);
   }
+  let lastStored=null;
   try{
-    const raw=localStorage.getItem(KEY);if(raw)data=validate(JSON.parse(raw));
-    localStorage.setItem('__asset_storage_test__','1');localStorage.removeItem('__asset_storage_test__');
+    lastStored=localStorage.getItem(KEY);if(lastStored!==null)data=validate(JSON.parse(lastStored));
   }catch(err){ready=false;$('assets-warning').hidden=false;console.warn('Asset storage unavailable',err);}
   syncTypes();
   function save(){
     if(!ready)return false;
-    try{localStorage.setItem(KEY,JSON.stringify(data));return true;}catch(err){ready=false;$('assets-warning').hidden=false;return false;}
+    try{
+      if(localStorage.getItem(KEY)!==lastStored){ready=false;$('assets-warning').hidden=false;return false;}
+      const serialized=JSON.stringify(data);localStorage.setItem(KEY,serialized);lastStored=serialized;$('assets-warning').hidden=true;return true;
+    }catch(err){$('assets-warning').hidden=false;return false;}
   }
   function notify(msg){const t=$('toast');t.textContent=msg;t.hidden=false;setTimeout(()=>{if(t.textContent===msg)t.hidden=true;},3200);}
   function commit(before,msg,shouldRecord=true){
@@ -271,13 +275,14 @@
     const rows=parseCSV(text.replace(/^\uFEFF/,''));
     if(rows.length<2)throw Error('CSVには見出しと1行以上の資産が必要です。');
     const head=rows.shift().map(x=>x.trim());
+    if(new Set(head).size!==head.length)throw Error('CSVの見出しが重複しています。');
     const idx=CSV_HEADERS.map(h=>head.indexOf(h));
     if(idx.some(i=>i<0)||new Set(idx).size!==idx.length)throw Error('必要なCSV列が不足しています。CSV出力したファイルを使用してください。');
     const keys=new Set();
     return rows.map((r,i)=>{
       if(r.length!==head.length)throw Error((i+2)+'行目の列数が一致しません。');
       const val=n=>r[idx[n]];
-      const name=csvUnquoteValue(val(0)).trim(),type=val(1).trim(),
+      const name=csvUnquoteValue(val(0)).trim(),type=csvUnquoteValue(val(1)).trim(),
         amount=parseWholeMoney(val(2)),date=val(3).trim(),note=csvUnquoteValue(val(4));
       if(!name||name.length>120||!TYPES.includes(type)||!validMoney(amount)||!isDate(date)||note.length>600)
         throw Error((i+2)+'行目の値が不正です。資産名、種類、金額、日付を確認してください。');
@@ -405,7 +410,7 @@
     e.preventDefault();
     const id=$('assets-edit-id').value,name=$('assets-name').value.trim(),type=$('assets-type').value,
       amount=Number($('assets-amount').value),date=$('assets-date').value,note=$('assets-note').value.trim();
-    if(!name||name.length>120||!TYPES.includes(type)||!validMoney(amount)||!isDate(date)||note.length>600){notify('入力内容を確認してください。');return;}
+    if(!name||name.length>120||!TYPES.includes(type)||String($('assets-amount').value).trim()===''||!validMoney(amount)||!isDate(date)||note.length>600){notify('入力内容を確認してください。');return;}
     const before=copy(data);
     if(id){
       const a=data.assets.find(x=>x.id===id);if(!a){notify('資産が見つかりません。');return;}
@@ -513,13 +518,17 @@
   $('assets-chart-range').addEventListener('change',()=>{renderChart();renderIndividualTrend();renderTypeHistory();});
   $('assets-individual-select').addEventListener('change',e=>{selectedAssetId=e.target.value;renderIndividualTrend();});
   $('assets-type-history-select').addEventListener('change',e=>{selectedType=e.target.value;renderTypeHistory();});
-  const pastMonth=previousMonth();
-  $('assets-month').max=pastMonth;
-  $('assets-individual-month').max=pastMonth;
-  $('assets-type-month').max=pastMonth;
-  $('assets-month').value=pastMonth;
-  $('assets-individual-month').value=pastMonth;
-  $('assets-type-month').value=pastMonth;
+  function refreshPastMonth(initialize=false){
+    const past=previousMonth();
+    for(const id of ['assets-month','assets-individual-month','assets-type-month']){
+      const node=$(id);node.max=past;
+      if(initialize||!node.value||node.value>past)node.value=past;
+    }
+  }
+  refreshPastMonth(true);
+  function refreshAssetDates(){refreshPastMonth();compareRender();renderChart();renderIndividualTrend();renderTypeHistory();}
+  if(typeof window.addEventListener==='function')window.addEventListener('focus',refreshAssetDates);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAssetDates();});
 
   $('assets-type-form').addEventListener('submit',e=>{
     e.preventDefault();
@@ -537,7 +546,7 @@
     e.preventDefault();
     const type=selectedType,month=$('assets-type-month').value,raw=$('assets-type-month-amount').value;
     const amount=Number(raw);
-    if(!TYPES.includes(type)||!validMonth(month)||month>=today().slice(0,7)||raw.trim()===''||!validMoney(amount)){
+    if(!TYPES.includes(type)||!validMonth(month)||month>=today().slice(0,7)||String(raw).trim()===''||!validTotal(amount)){
       notify('種類・過去の月・評価額を確認してください。');return;
     }
     const before=copy(data),existing=data.typeMonthly.find(p=>p.type===type&&p.month===month);
@@ -551,7 +560,7 @@
   });
   $('assets-month-form').addEventListener('submit',e=>{
     e.preventDefault();const month=$('assets-month').value,total=Number($('assets-month-total').value);
-    if(!validMonth(month)||month>=today().slice(0,7)||!validMoney(total)){notify('過去の月と有効な資産総額を入力してください。');return;}
+    if(!validMonth(month)||month>=today().slice(0,7)||String($('assets-month-total').value).trim()===''||!validTotal(total)){notify('過去の月と有効な資産総額を入力してください。');return;}
     const before=copy(data),existing=data.monthlyManual.find(x=>x.month===month);
     if(existing)existing.total=total;
     else{if(data.monthlyManual.length>=240){notify('登録月数の上限に達しました。');return;}data.monthlyManual.push({month,total});}
@@ -561,7 +570,7 @@
   $('assets-individual-month-form').addEventListener('submit',e=>{
     e.preventDefault();
     const a=data.assets.find(x=>x.id===selectedAssetId),month=$('assets-individual-month').value,amount=Number($('assets-individual-amount').value);
-    if(!a||!validMonth(month)||month>=today().slice(0,7)||!validMoney(amount)){notify('資産・過去の月・評価額を確認してください。');return;}
+    if(!a||!validMonth(month)||month>=today().slice(0,7)||String($('assets-individual-amount').value).trim()===''||!validMoney(amount)){notify('資産・過去の月・評価額を確認してください。');return;}
     const before=copy(data),entry=a.monthly.find(x=>x.month===month);
     if(entry){entry.amount=amount;entry.source='manual';}
     else{if(a.monthly.length>=240){notify('この資産の記録月数が上限に達しました。');return;}a.monthly.push({month,amount,source:'manual'});}
@@ -583,11 +592,11 @@ function installCombinedBackup(){
   let busy=false,locked=false;
   const setBusy=value=>{busy=value;buttons.forEach(b=>b.disabled=value);};
   function readAssets(){
-    if(!ready)throw Error('資産データを正常に読み込めていません。');
+    if(!ready||localStorage.getItem(KEY)!==lastStored)throw Error('資産データが未読込、または別画面で更新されています。再読み込みしてから保存してください。');
     return validate(copy(data));
   }
   function adoptAssets(next){
-    data=next;ready=true;$('assets-warning').hidden=true;
+    data=next;lastStored=JSON.stringify(next);ready=true;$('assets-warning').hidden=true;
     syncTypes();renderAssets();
   }
   function decode(obj){
@@ -659,7 +668,9 @@ function installCombinedBackup(){
       const next=decode(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
       const label=next.cost&&next.asset?'固定費と資産の両方':next.cost?'固定費のみ（資産は変更しません）':'資産のみ（固定費は変更しません）';
       const counts=[next.cost?'契約 '+next.cost.contracts.length+'件':'',next.asset?'資産 '+next.asset.assets.length+'件':''].filter(Boolean).join('・');
+      const previousCost=next.cost?localStorage.getItem(fixed.key):null,previousAsset=next.asset?localStorage.getItem(KEY):null;
       if(!confirm(label+'を復元します。\nバックアップ内：'+counts+'\n対象の現在データは、履歴や種類設定も含めて置き換わります。\n復元前の一括バックアップは保存済みですか？'))return;
+      if((next.cost&&localStorage.getItem(fixed.key)!==previousCost)||(next.asset&&localStorage.getItem(KEY)!==previousAsset))throw Error('確認中に別画面でデータが変更されました。再読み込みしてから復元してください。');
       if(!saveBoth(next))return;
       notify(label+'の復元が完了しました。');
     }catch(err){alert('復元できませんでした。\n'+err.message);}
