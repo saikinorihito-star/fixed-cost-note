@@ -2,8 +2,10 @@
 (function assetModule() {
   'use strict';
   const KEY='fixed-cost-assets-v1';
-  const TYPES=['現金','預金','株式','投資信託','債券','その他資産'];
-  const INVEST=new Set(['株式','投資信託','債券']);
+  const DEFAULT_TYPES=['現金','預金','株式','投資信託','債券','その他資産'];
+  const DEFAULT_INVEST=['株式','投資信託','債券'];
+  let TYPES=[...DEFAULT_TYPES];
+  const INVEST=new Set(DEFAULT_INVEST);
   const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&isDate(m+'-01');
   const sameMonth=(date,month)=>date.slice(0,7)===month;
   const safeChange=(amount,from)=>amount===from?0:amount-from;
@@ -99,9 +101,17 @@
 
   function validate(obj){
     if(!obj||obj.version!==1||!Array.isArray(obj.assets)||obj.assets.length>1000)throw Error('資産バックアップの形式が不正です。');
+    const types=obj.types===undefined?[...DEFAULT_TYPES]:obj.types;
+    if(!Array.isArray(types)||types.length<1||types.length>100||
+       types.some(t=>typeof t!=='string'||!t.trim()||t.length>40||t!==t.trim())||
+       new Set(types).size!==types.length)throw Error('資産種類の設定が不正です。');
+    const investmentTypes=obj.investmentTypes===undefined?DEFAULT_INVEST.filter(t=>types.includes(t)):obj.investmentTypes;
+    if(!Array.isArray(investmentTypes)||investmentTypes.length>types.length||
+       investmentTypes.some(t=>!types.includes(t))||new Set(investmentTypes).size!==investmentTypes.length)
+      throw Error('投資種類の設定が不正です。');
     const ids=new Set();
     for(const a of obj.assets){
-      if(!a||typeof a.id!=='string'||!/^[\w-]{1,100}$/.test(a.id)||ids.has(a.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>120||!TYPES.includes(a.type)||!validMoney(a.amount)||!isDate(a.date)||typeof a.note!=='string'||a.note.length>600||!Array.isArray(a.history)||a.history.length>200)throw Error('資産データが不正です。');
+      if(!a||typeof a.id!=='string'||!/^[\w-]{1,100}$/.test(a.id)||ids.has(a.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>120||!types.includes(a.type)||!validMoney(a.amount)||!isDate(a.date)||typeof a.note!=='string'||a.note.length>600||!Array.isArray(a.history)||a.history.length>200)throw Error('資産データが不正です。');
       ids.add(a.id);
       for(const h of a.history)if(!h||!isDate(h.date)||!validMoney(h.from)||!validMoney(h.to))throw Error('変更履歴が不正です。');
     }
@@ -121,7 +131,7 @@
     }
     for(const a of obj.assets){
       if(a.costBasis===undefined)a.costBasis=null;
-      if(a.costBasis!==null&&(!INVEST.has(a.type)||!validMoney(a.costBasis)))throw Error('投資元本の形式が正しくありません。');
+      if(a.costBasis!==null&&(!investmentTypes.includes(a.type)||!validMoney(a.costBasis)))throw Error('投資元本の形式が正しくありません。');
       if(a.monthly===undefined)a.monthly=[];
       if(!Array.isArray(a.monthly)||a.monthly.length>240)throw Error('個別資産の推移が不正です。');
       const months=new Set();
@@ -132,13 +142,31 @@
       }
       a.monthly.sort((x,y)=>x.month.localeCompare(y.month));
     }
-    return {version:1,assets:obj.assets,snapshots:[...snapshots].sort((a,b)=>a.date.localeCompare(b.date)),monthlyManual:[...monthlyManual].sort((x,y)=>x.month.localeCompare(y.month))};
+    const typeMonthly=obj.typeMonthly===undefined?[]:obj.typeMonthly;
+    if(!Array.isArray(typeMonthly)||typeMonthly.length>5000)throw Error('種類別の過去記録が多すぎます。');
+    const pairs=new Set();
+    for(const p of typeMonthly){
+      if(!p||!types.includes(p.type)||!validMonth(p.month)||!validMoney(p.amount))throw Error('種類別の過去記録が不正です。');
+      const key=p.type+'\u0000'+p.month;
+      if(pairs.has(key))throw Error('種類別の過去記録が重複しています。');
+      pairs.add(key);
+    }
+    return {version:1,assets:obj.assets,snapshots:[...snapshots].sort((a,b)=>a.date.localeCompare(b.date)),
+      monthlyManual:[...monthlyManual].sort((x,y)=>x.month.localeCompare(y.month)),
+      types:[...types],investmentTypes:[...investmentTypes],
+      typeMonthly:[...typeMonthly].sort((a,b)=>a.month.localeCompare(b.month)||a.type.localeCompare(b.type,'ja'))};
   }
-  let data={version:1,assets:[],snapshots:[],monthlyManual:[]},ready=true;
+  let data={version:1,assets:[],snapshots:[],monthlyManual:[],types:[...DEFAULT_TYPES],investmentTypes:[...DEFAULT_INVEST],typeMonthly:[]},ready=true;
+  function syncTypes(){
+    TYPES=[...data.types];
+    INVEST.clear();
+    for(const t of data.investmentTypes)INVEST.add(t);
+  }
   try{
     const raw=localStorage.getItem(KEY);if(raw)data=validate(JSON.parse(raw));
     localStorage.setItem('__asset_storage_test__','1');localStorage.removeItem('__asset_storage_test__');
   }catch(err){ready=false;$('assets-warning').hidden=false;console.warn('Asset storage unavailable',err);}
+  syncTypes();
   function save(){
     if(!ready)return false;
     try{localStorage.setItem(KEY,JSON.stringify(data));return true;}catch(err){ready=false;$('assets-warning').hidden=false;return false;}
@@ -146,7 +174,8 @@
   function notify(msg){const t=$('toast');t.textContent=msg;t.hidden=false;setTimeout(()=>{if(t.textContent===msg)t.hidden=true;},3200);}
   function commit(before,msg,shouldRecord=true){
     if(shouldRecord)recordSnapshot();
-    if(!save()){data=before;renderAssets();notify('保存できませんでした。保存設定を確認してください。');return false;}
+    syncTypes();
+    if(!save()){data=before;syncTypes();renderAssets();notify('保存できませんでした。保存設定を確認してください。');return false;}
     renderAssets();notify(msg);return true;
   }
 
@@ -410,7 +439,9 @@
     try{
       const incoming=validate(JSON.parse(await file.text()));
       if(!confirm(`現在の資産 ${data.assets.length} 件をバックアップの ${incoming.assets.length} 件に置き換えますか？\n現在のデータは先にバックアップしてください。`))return;
-      const before=copy(data);data=incoming;if(data.assets.length&&(data.snapshots.length===0||data.assets.some(a=>!a.monthly.length)))recordSnapshot();commit(before,'資産を復元しました。',false);
+      const before=copy(data);data=incoming;syncTypes();
+      if(data.assets.length&&(data.snapshots.length===0||data.assets.some(a=>!a.monthly.length)))recordSnapshot();
+      commit(before,'資産を復元しました。',false);
     }catch(err){alert('資産を復元できませんでした。\n'+err.message);}
   });
   $('assets-modal').addEventListener('click',e=>{if(e.target===$('assets-modal'))closeForm();});
