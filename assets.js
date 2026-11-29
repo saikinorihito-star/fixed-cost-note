@@ -3,6 +3,13 @@
   'use strict';
   const KEY='fixed-cost-assets-v1';
   const TYPES=['現金','預金','株式','投資信託','債券','その他資産'];
+  const INVEST=new Set(['株式','投資信託','債券']);
+  const validMonth=m=>typeof m==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(m)&&isDate(m+'-01');
+  const sameMonth=(date,month)=>date.slice(0,7)===month;
+  const safeChange=(amount,from)=>amount===from?0:amount-from;
+  const signedMoney=n=>n<0?'−'+money(Math.abs(n)):n>0?'+'+money(n):money(0);
+  const monthlyDate=m=>m+'（手動）';
+
   const $=id=>document.getElementById(id);
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
@@ -14,6 +21,16 @@
 
  const totalAssets=()=>data.assets.reduce((s,a)=>s+a.amount,0);
  function recordSnapshot(){
+   // Keep one valuation per asset per calendar month. Never infer past amounts.
+   const month=today().slice(0,7);
+   for(const a of data.assets){
+     if(!Array.isArray(a.monthly))a.monthly=[];
+     const current=a.monthly.find(p=>p.month===month);
+     if(current){current.amount=a.amount;current.source='auto';}
+     else a.monthly.push({month,amount:a.amount,source:'auto'});
+     a.monthly.sort((x,y)=>x.month.localeCompare(y.month));
+     if(a.monthly.length>240)a.monthly=a.monthly.slice(-240);
+   }
    const date=today(),total=totalAssets();
    if(!Array.isArray(data.snapshots))data.snapshots=[];
    const found=data.snapshots.find(s=>s.date===date);
@@ -26,7 +43,12 @@
    const d=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5,7))-1+n,1));
    return d.toISOString().slice(0,7);
  }
- const monthlyPoints=()=>new Map((data.snapshots||[]).filter(x=>x.date<=today()).map(s=>[s.date.slice(0,7),s]));
+ const monthlyPoints=()=>{
+   const map=new Map((data.snapshots||[]).filter(x=>x.date<=today()).map(p=>[p.date.slice(0,7),p]));
+   // Explicitly supplied historic month-end totals override any automatic point for that month.
+   for(const p of data.monthlyManual||[])if(p.month<=today().slice(0,7))map.set(p.month,{date:monthlyDate(p.month),total:p.total,manual:true});
+   return map;
+ };
  function compareRender(){
    const byMonth=monthlyPoints(),current=today().slice(0,7);
    function show(id,reference,description){
@@ -90,9 +112,29 @@
       if(!entry||!isDate(entry.date)||!validMoney(entry.total)||dates.has(entry.date))throw Error('資産推移の記録に不正な値があります。');
       dates.add(entry.date);
     }
-    return {version:1,assets:obj.assets,snapshots:[...snapshots].sort((a,b)=>a.date.localeCompare(b.date))};
+    const monthlyManual=obj.monthlyManual===undefined?[]:obj.monthlyManual;
+    if(!Array.isArray(monthlyManual)||monthlyManual.length>240)throw Error('過去の資産総額の記録が不正です。');
+    const manualMonths=new Set();
+    for(const p of monthlyManual){
+      if(!p||!validMonth(p.month)||!validMoney(p.total)||manualMonths.has(p.month))throw Error('過去の資産総額の形式が不正です。');
+      manualMonths.add(p.month);
+    }
+    for(const a of obj.assets){
+      if(a.costBasis===undefined)a.costBasis=null;
+      if(a.costBasis!==null&&(!INVEST.has(a.type)||!validMoney(a.costBasis)))throw Error('投資元本の形式が正しくありません。');
+      if(a.monthly===undefined)a.monthly=[];
+      if(!Array.isArray(a.monthly)||a.monthly.length>240)throw Error('個別資産の推移が不正です。');
+      const months=new Set();
+      for(const p of a.monthly){
+        if(!p||!validMonth(p.month)||!validMoney(p.amount)||!['auto','manual'].includes(p.source)||months.has(p.month))
+          throw Error('資産の月別評価額の形式が不正です。');
+        months.add(p.month);
+      }
+      a.monthly.sort((x,y)=>x.month.localeCompare(y.month));
+    }
+    return {version:1,assets:obj.assets,snapshots:[...snapshots].sort((a,b)=>a.date.localeCompare(b.date)),monthlyManual:[...monthlyManual].sort((x,y)=>x.month.localeCompare(y.month))};
   }
-  let data={version:1,assets:[],snapshots:[]},ready=true;
+  let data={version:1,assets:[],snapshots:[],monthlyManual:[]},ready=true;
   try{
     const raw=localStorage.getItem(KEY);if(raw)data=validate(JSON.parse(raw));
     localStorage.setItem('__asset_storage_test__','1');localStorage.removeItem('__asset_storage_test__');
@@ -187,7 +229,8 @@
   $('assets-modal').addEventListener('click',e=>{if(e.target===$('assets-modal'))closeForm();});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('assets-modal').hidden)closeForm();});
   $('assets-chart-range').addEventListener('change',renderChart);
-  if(data.assets.length>0&&data.snapshots.length===0&&ready){
+  if(data.assets.length>0&&ready&&(data.snapshots.length===0||data.assets.some(a=>!a.monthly?.length))){
+    // Create a baseline only on the actual current date for old app versions.
     recordSnapshot();
     if(!save()){$('assets-warning').hidden=false;}
   }
