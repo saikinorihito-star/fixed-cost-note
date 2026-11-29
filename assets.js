@@ -131,7 +131,8 @@
     }
     for(const a of obj.assets){
       if(a.costBasis===undefined)a.costBasis=null;
-      if(a.costBasis!==null&&(!investmentTypes.includes(a.type)||!validMoney(a.costBasis)))throw Error('投資元本の形式が正しくありません。');
+      // Preserve legacy principal data without requiring a visible investment-type setting.
+       if(a.costBasis!==null&&!validMoney(a.costBasis))throw Error('旧バージョンの保存データが不正です。');
       if(a.monthly===undefined)a.monthly=[];
       if(!Array.isArray(a.monthly)||a.monthly.length>240)throw Error('個別資産の推移が不正です。');
       const months=new Set();
