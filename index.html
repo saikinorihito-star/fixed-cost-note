@@ -24,11 +24,22 @@
     [hidden]{display:none!important}.modal-overlay{position:fixed;inset:0;background:#10273acc;z-index:40;display:flex;align-items:flex-end;justify-content:center}.modal{background:#fff;border-radius:21px 21px 0 0;width:100%;max-width:620px;max-height:94dvh;overflow:auto;padding:20px 16px calc(18px + env(safe-area-inset-bottom))}.modal-head{display:flex;justify-content:space-between;align-items:center;margin:0 0 16px}.modal-head h2{margin:0;font-size:18px}.modal-foot{display:flex;gap:8px;margin-top:20px}.modal-foot button{flex:1}.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);max-width:min(90vw,500px);background:#153956;color:white;padding:12px 16px;border-radius:12px;z-index:50;box-shadow:0 6px 30px #12243b38;font-size:13px}.privacy{line-height:1.75;font-size:12px;color:#5d7188}.badge-warning{margin-left:7px;border-radius:20px;background:#fff0d2;color:#935a02;padding:4px 8px;font-size:11px;font-weight:800}
     @media (min-width:650px){.main{margin-top:-16px}.modal-overlay{align-items:center}.modal{border-radius:20px;max-height:90dvh;padding:23px}.desktop-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.desktop-grid .card{height:100%}}
     @media (max-width:370px){.big{font-size:32px}.btn{padding:10px 11px}.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}.item-header{gap:5px}.item-price{font-size:13px}}
+  
+    .mode-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;background:#e6edf5;border-radius:14px;margin:0 0 18px;position:relative;z-index:1}
+    .mode-tab{padding:12px 5px;border:0;background:transparent;border-radius:10px;font-size:14px;font-weight:800;color:#526c83}
+    .mode-tab.active{background:#fff;box-shadow:0 2px 8px #0d31571a;color:#125b9e}
+    body.assets-mode [data-screen],body.assets-mode .bottom-nav{display:none!important}
+    .asset-list{display:grid;gap:10px}.asset-total{overflow-wrap:anywhere}
+    .asset-history-entry{padding:8px 0;border-bottom:1px solid #e3eaf0;font-size:12px}
+    .asset-history-entry:last-child{border-bottom:0}
+    .asset-description{color:#5d7188;font-size:12px;line-height:1.7}
+    @media (max-width:390px){.asset-total{font-size:30px}}
   </style>
 </head>
 <body>
-  <header class="top"><div class="wrap top-inner"><div><div class="eyebrow">PRIVATE FINANCE TOOL</div><h1>固定費ノート</h1><p class="subbrand">契約と更新日を、シンプルに管理。</p></div><div class="top-mark" aria-hidden="true">¥</div></div></header>
+  <header class="top"><div class="wrap top-inner"><div><div class="eyebrow">PRIVATE FINANCE TOOL</div><h1>固定費・資産ノート</h1><p class="subbrand">契約と更新日を、シンプルに管理。</p></div><div class="top-mark" aria-hidden="true">¥</div></div></header>
   <main class="wrap main">
+    <div class="mode-tabs" role="group" aria-label="管理画面の切り替え"><button type="button" class="mode-tab active" data-mode-view="cost" aria-pressed="true">固定費・サブスク</button><button type="button" class="mode-tab" data-mode-view="assets" aria-pressed="false">資産管理</button></div>
     <div id="storage-warning" class="alert" hidden role="alert">ブラウザにデータを保存できません。プライベートブラウズや保存設定を確認してください。入力内容は保持されない場合があります。</div>
     <section id="screen-home" data-screen>
       <div class="card summary"><p class="summary-title">固定費・サブスクの月平均</p><div class="big" id="home-monthly">¥0 <small>/月</small></div><p class="tiny muted" style="margin:0">年払い契約も12分割して計算</p><div class="stat-row"><div class="stat"><span>年間換算額</span><b id="home-annual">¥0</b></div><div class="stat"><span>有効な契約</span><b id="home-count">0件</b></div></div></div>
@@ -55,7 +66,27 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">契約データはこの端末のこのWebアプリ内に保存します。別の端末には自動で同期されません。ブラウザのデータ消去や機種変更に備え、定期的にバックアップしてください。</p><div class="button-row"><button class="btn primary" data-action="export">⬇ バックアップ保存</button><button class="btn soft" data-action="import">⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">復元すると現在の全データが置き換わります。確認画面が出ます。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.1 ・ 検索入力の修正版</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.2 ・ 資産管理を追加</p></div>
+    </section>
+  
+    <section id="assets-screen" hidden>
+      <div class="card summary">
+        <p class="summary-title">登録した資産の合計評価額</p><div class="big asset-total" id="assets-total">¥0</div>
+        <div class="stat-row"><div class="stat"><span>資産の件数</span><b id="assets-count">0件</b></div><div class="stat"><span>更新方式</span><b style="font-size:15px">手入力</b></div></div>
+        <p class="help">日本円で入力した評価額の合計です。株価や口座残高は自動取得しません。</p>
+      </div>
+      <div id="assets-warning" class="alert" hidden role="alert">資産データの読み込み・保存に失敗しています。既存データを上書きせずバックアップを確認してください。</div>
+      <div class="section-head"><h2>資産一覧</h2><button type="button" class="btn primary" data-asset-action="new">＋ 資産を登録</button></div><div id="assets-list" class="asset-list"></div>
+      <div class="section-head"><h2>種類別の内訳</h2></div><div id="assets-breakdown" class="card"></div>
+      <div class="section-head"><h2>評価額の変更履歴</h2></div><div id="assets-history" class="card"></div>
+      <div class="section-head"><h2>資産データのバックアップ・復元</h2></div>
+      <div class="card">
+        <p class="asset-description">資産情報は端末内にだけ保存され、固定費とは別にバックアップします。更新後は資産バックアップも保存してください。</p>
+        <div class="button-row"><button class="btn primary" data-asset-action="export">⬇ 資産バックアップ</button><button class="btn soft" data-asset-action="import">⬆ 資産を復元</button></div>
+        <input type="file" id="assets-import-file" accept=".json,application/json" hidden>
+        <p class="help">復元すると現在の資産情報を置き換えます。固定費データには影響しません。</p>
+      </div>
+      <p class="asset-description">銀行口座・証券口座とは連携しません。口座番号、パスワード、暗証番号を登録しないでください。</p>
     </section>
   </main>
   <nav class="bottom-nav" aria-label="メインメニュー"><div class="nav-wrap"><button class="nav active" data-nav="home"><span class="ico">⌂</span>ホーム</button><button class="nav" data-nav="contracts"><span class="ico">▤</span>契約一覧</button><button class="nav" data-nav="analysis"><span class="ico">▥</span>分析</button><button class="nav" data-nav="settings"><span class="ico">⚙</span>設定</button></div></nav>
@@ -70,6 +101,18 @@
       <div class="field wide"><label for="form-status">契約状態</label><select class="input" id="form-status"><option value="active">契約中</option><option value="archived">解約済み</option></select></div>
     </div><div class="modal-foot"><button type="button" class="btn outline" data-action="close-modal">キャンセル</button><button type="submit" class="btn primary">保存する</button></div></form>
     <p class="help" style="margin-top:12px">料金を変更して保存すると、変更前後の金額・請求周期・変更日が自動で履歴に残ります。</p>
+  </div></div>
+  
+  <div id="assets-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="assets-modal-title"><div class="modal">
+    <div class="modal-head"><h2 id="assets-modal-title">資産を登録</h2><button type="button" class="btn ghost small" data-asset-action="close">✕ 閉じる</button></div>
+    <form id="assets-form"><input type="hidden" id="assets-edit-id"><div class="form-grid">
+      <div class="field wide"><label for="assets-name">資産名 *</label><input id="assets-name" class="input" maxlength="120" required placeholder="例：生活用預金、国内株式"></div>
+      <div class="field"><label for="assets-type">種類 *</label><select id="assets-type" class="input" required></select></div>
+      <div class="field"><label for="assets-amount">残高・評価額（円） *</label><input id="assets-amount" class="input" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" required placeholder="例：500000"></div>
+      <div class="field wide"><label for="assets-date">評価日 *</label><input id="assets-date" class="input" type="date" required></div>
+      <div class="field wide"><label for="assets-note">メモ（任意）</label><textarea id="assets-note" class="input" maxlength="600" placeholder="口座番号やパスワードは入力しないでください"></textarea></div>
+    </div><div class="modal-foot"><button type="button" class="btn outline" data-asset-action="close">キャンセル</button><button type="submit" class="btn primary">保存する</button></div></form>
+    <p class="help" style="margin-top:10px">金額を変更すると評価額の変更履歴が残ります。運用利回りは計算しません。</p>
   </div></div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script>
@@ -184,5 +227,6 @@
       render();
     })();
   </script>
+  <script src="assets.js?v=12" defer></script>
 </body>
 </html>
