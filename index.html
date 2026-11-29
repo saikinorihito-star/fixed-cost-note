@@ -141,7 +141,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.9 ・ 一括バックアップ</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.9.1 ・ 安定性改善</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -187,7 +187,7 @@
       <div class="card">
         <form id="assets-month-form" class="asset-input-inline">
           <div class="field"><label for="assets-month">対象月 *</label><input class="input" id="assets-month" type="month" required></div>
-          <div class="field"><label for="assets-month-total">その月の資産総額（円） *</label><input class="input" id="assets-month-total" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" required></div>
+          <div class="field"><label for="assets-month-total">その月の資産総額（円） *</label><input class="input" id="assets-month-total" type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" required></div>
           <button type="submit" class="btn primary">月末資産額を保存</button>
         </form>
         <p class="help">過去の月の資産総額を登録します。同じ月は上書きします。過去の自動記録と重なる場合は手動入力の金額を優先します。現在月・未来月は登録できません。</p>
@@ -210,7 +210,7 @@
         <p class="asset-type-month-help">種類ごとの過去月の評価額を登録できます。未記録の月は推測で補いません。ここで入力した種類別金額は、資産全体の過去総額には自動加算されません。</p>
         <form id="assets-type-month-form" class="asset-input-inline">
           <div class="field"><label for="assets-type-month">過去の対象月</label><input id="assets-type-month" class="input" type="month" required></div>
-          <div class="field"><label for="assets-type-month-amount">種類別の評価額（円）</label><input id="assets-type-month-amount" class="input" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" required></div>
+          <div class="field"><label for="assets-type-month-amount">種類別の評価額（円）</label><input id="assets-type-month-amount" class="input" type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" required></div>
           <button type="submit" class="btn soft">過去の種類別評価額を保存</button>
         </form>
         <div id="assets-type-month-list"></div>
@@ -294,7 +294,7 @@
       const monthlyValue = c => c.amount/(c.cycle==='yearly'?12:1);
       const uid = () => (typeof crypto!=='undefined' && crypto.randomUUID ? crypto.randomUUID() : 'id-'+Date.now()+'-'+Math.random().toString(36).slice(2));
       const freshState = () => ({version:1,categories:[...INITIAL],contracts:[]});
-      let state=freshState(),currentTab='home',listFilter='active',selectedCategory='all',searchText='',toastTimer=null,storageReady=true;
+      let state=freshState(),currentTab='home',listFilter='active',selectedCategory=null,searchText='',toastTimer=null,storageReady=true;
       const validAmount = n => Number.isInteger(n)&&n>=0&&n<=100000000;
       function validate(data){
         if(!data||data.version!==1||!Array.isArray(data.categories)||!Array.isArray(data.contracts)||data.categories.length>100||data.contracts.length>5000)throw Error('ファイルの形式が正しくありません。');
@@ -307,8 +307,9 @@
         }
         return {version:1,categories:data.categories,contracts:data.contracts};
       }
-      try{const raw=localStorage.getItem(KEY);if(raw)state=validate(JSON.parse(raw));localStorage.setItem('__fixed_cost_test__','1');localStorage.removeItem('__fixed_cost_test__');}catch(e){storageReady=false;el('storage-warning').hidden=false;console.warn('Storage initialization failed',e);}
-      const persist = () => {if(!storageReady)return false;try{localStorage.setItem(KEY,JSON.stringify(state));return true;}catch(e){storageReady=false;el('storage-warning').hidden=false;return false;}};
+      let lastStored=null;
+      try{lastStored=localStorage.getItem(KEY);if(lastStored!==null)state=validate(JSON.parse(lastStored));}catch(e){storageReady=false;el('storage-warning').hidden=false;console.warn('Storage initialization failed',e);}
+      const persist = () => {if(!storageReady)return false;try{if(localStorage.getItem(KEY)!==lastStored){storageReady=false;el('storage-warning').hidden=false;return false;}const serialized=JSON.stringify(state);localStorage.setItem(KEY,serialized);lastStored=serialized;el('storage-warning').hidden=true;return true;}catch(e){el('storage-warning').hidden=false;return false;}};
        // Do not claim a change was saved if the browser rejects local storage.
        const snapshotState = () => JSON.parse(JSON.stringify(state));
        const commitChange = (previous,message) => {
@@ -332,13 +333,14 @@
         const filter=el('category-filter');const prev=selectedCategory;
         // Avoid rebuilding the filter or resetting the search field while the iPhone IME is editing.
         const currentCategories=Array.from(filter.options).slice(1).map(o=>o.value);
-        if(filter.options.length!==state.categories.length+1||currentCategories.some((c,i)=>c!==state.categories[i])){
-          filter.innerHTML='<option value="all">すべてのカテゴリー</option>'+state.categories.map(c=>`<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+        if(filter.options.length!==state.categories.length+1||currentCategories.some((c,i)=>c!=='cat:'+state.categories[i])){
+          filter.innerHTML='<option value="">すべてのカテゴリー</option>'+state.categories.map(c=>`<option value="cat:${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
         }
-        selectedCategory=state.categories.includes(prev)?prev:'all';
-        if(filter.value!==selectedCategory)filter.value=selectedCategory;
+        selectedCategory=state.categories.includes(prev)?prev:null;
+        const filterValue=selectedCategory===null?'':'cat:'+selectedCategory;
+        if(filter.value!==filterValue)filter.value=filterValue;
         document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===listFilter));
-        const arr=state.contracts.filter(c=>(listFilter==='all'||c.status===listFilter)&&(selectedCategory==='all'||c.category===selectedCategory)&&c.name.toLocaleLowerCase().includes(searchText.toLocaleLowerCase())).sort((a,b)=>{if(a.status!==b.status)return a.status==='active'?-1:1;return (nextRenewal(a)||'9999').localeCompare(nextRenewal(b)||'9999')||a.name.localeCompare(b.name,'ja');});
+        const arr=state.contracts.filter(c=>(listFilter==='all'||c.status===listFilter)&&(selectedCategory===null||c.category===selectedCategory)&&c.name.toLocaleLowerCase().includes(searchText.toLocaleLowerCase())).sort((a,b)=>{if(a.status!==b.status)return a.status==='active'?-1:1;return (nextRenewal(a)||'9999').localeCompare(nextRenewal(b)||'9999')||a.name.localeCompare(b.name,'ja');});
         el('contract-list').innerHTML=arr.length?arr.map(c=>{
           const next=nextRenewal(c),days=next?daysUntil(next):null;
           const dtext=c.status==='archived'?'解約済み':days===0?'今日更新':days<=2?`更新まで${days}日`:`次回更新：${formatDate(next)}（${days}日後）`;
@@ -354,10 +356,10 @@
       }
       function closeModal(){el('edit-modal').hidden=true;document.body.style.overflow='';}
       el('contract-form').addEventListener('submit',e=>{e.preventDefault();const id=el('form-id').value,name=el('form-name').value.trim(),category=el('form-category').value,amount=Number(el('form-amount').value),cycle=el('form-cycle').value,renewalDate=el('form-date').value,note=el('form-note').value.trim(),status=el('form-status').value;
-        if(!name||!state.categories.includes(category)||!validAmount(amount)||!['monthly','yearly'].includes(cycle)||!isISO(renewalDate)||!['active','archived'].includes(status)){toast('入力内容を確認してください。');return;}
+        if(!name||name.length>120||note.length>600||String(el('form-amount').value).trim()===''||!state.categories.includes(category)||!validAmount(amount)||!['monthly','yearly'].includes(cycle)||!isISO(renewalDate)||!['active','archived'].includes(status)){toast('入力内容を確認してください。');return;}
          const previous=snapshotState();
          if(id){const c=state.contracts.find(c=>c.id===id);if(!c){toast('編集する契約が見つかりません。');return;}if(c.amount!==amount||c.cycle!==cycle){c.history.push({date:today(),from:c.amount,to:amount,fromCycle:c.cycle,toCycle:cycle});if(c.history.length>500)c.history=c.history.slice(-500);}Object.assign(c,{name,category,amount,cycle,renewalDate,note,status});}
-        else{state.contracts.push({id:uid(),name,category,amount,cycle,renewalDate,note,status,history:[]});}
+        else{if(state.contracts.length>=5000){toast('登録件数の上限に達しました。');return;}state.contracts.push({id:uid(),name,category,amount,cycle,renewalDate,note,status,history:[]});}
          if(commitChange(previous,'契約を保存しました。'))closeModal();
       });
       document.addEventListener('click',e=>{const nav=e.target.closest('[data-nav]');if(nav){currentTab=nav.dataset.nav;render();scrollTo(0,0);return;}const fl=e.target.closest('[data-filter]');if(fl){listFilter=fl.dataset.filter;renderContracts();return;}const btn=e.target.closest('[data-action]');if(!btn)return;const act=btn.dataset.action,id=btn.dataset.id,name=btn.dataset.name,c=state.contracts.find(x=>x.id===id);
@@ -365,7 +367,7 @@
         if(act==='history'&&c){const panel=el('history-'+c.id);if(!panel)return;panel.hidden=!panel.hidden;if(!panel.hidden)panel.innerHTML=historyMarkup(c);}
         if(act==='toggle-archive'&&c){const val=c.status==='active'?'archived':'active';if(!confirm(val==='archived'?`「${c.name}」を解約済みにしますか？（契約データと履歴は残ります）`:`「${c.name}」を契約中に戻しますか？`))return;const previous=snapshotState();c.status=val;commitChange(previous,'契約状態を変更しました。');}
         if(act==='delete'&&c){if(!confirm(`「${c.name}」を完全に削除しますか？\n料金改定履歴も削除されます。`))return;const previous=snapshotState();state.contracts=state.contracts.filter(x=>x.id!==c.id);commitChange(previous,'契約を削除しました。');}
-        if(act==='add-category'){let cat=el('new-category').value.trim();if(!cat||cat.length>40){toast('カテゴリー名を40文字以内で入力してください。');return;}if(state.categories.includes(cat)){toast('同じ名前のカテゴリーがあります。');return;}const previous=snapshotState();state.categories.push(cat);if(commitChange(previous,'カテゴリーを追加しました。'))el('new-category').value='';}
+        if(act==='add-category'){let cat=el('new-category').value.trim();if(!cat||cat.length>40){toast('カテゴリー名を40文字以内で入力してください。');return;}if(state.categories.includes(cat)){toast('同じ名前のカテゴリーがあります。');return;}if(state.categories.length>=100){toast('カテゴリーは100種類までです。');return;}const previous=snapshotState();state.categories.push(cat);if(commitChange(previous,'カテゴリーを追加しました。'))el('new-category').value='';}
         if(act==='rename-category'){const val=prompt('新しいカテゴリー名を入力してください。',name);if(val===null)return;const trimmed=val.trim();if(!trimmed||trimmed.length>40||state.categories.includes(trimmed)&&trimmed!==name){toast('カテゴリー名を確認してください。');return;}const previous=snapshotState();state.categories=state.categories.map(x=>x===name?trimmed:x);state.contracts.forEach(x=>{if(x.category===name)x.category=trimmed;});commitChange(previous,'カテゴリー名を変更しました。');}
         if(act==='delete-category'){if(state.contracts.some(x=>x.category===name)){toast('使用中のカテゴリーは削除できません。');return;}if(state.categories.length===1){toast('カテゴリーを最低1種類残してください。');return;}if(!confirm(`「${name}」を削除しますか？`))return;const previous=snapshotState();state.categories=state.categories.filter(x=>x!==name);commitChange(previous,'カテゴリーを削除しました。');}
         if(act==='export'){const backup=JSON.stringify({...state,exportedAt:new Date().toISOString()},null,2),blob=new Blob([backup],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='固定費ノート_バックアップ_'+today()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);toast('バックアップのダウンロードを開始しました。');}
@@ -377,20 +379,20 @@
        el('search').addEventListener('compositionend',()=>{searchComposing=false;applySearch();});
        el('search').addEventListener('input',e=>{if(!searchComposing&&!e.isComposing)applySearch();});
        el('search').addEventListener('search',()=>{if(!searchComposing)applySearch();});
-      el('category-filter').addEventListener('change',e=>{selectedCategory=e.target.value;renderContracts();});
+      el('category-filter').addEventListener('change',e=>{selectedCategory=e.target.value.startsWith('cat:')?e.target.value.slice(4):null;renderContracts();});
       el('import-file').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;if(file.size>2000000){toast('バックアップは2MB以内にしてください。');return;}try{const data=validate(JSON.parse(await file.text()));if(!confirm(`現在の契約 ${state.contracts.length} 件を置き換えて、バックアップの ${data.contracts.length} 件を復元しますか？\n復元前に現在のデータをバックアップすることをおすすめします。`))return;const old=state;state=data;if(!persist()){state=old;toast('保存に失敗しました。');return;}render();toast('バックアップを復元しました。');}catch(err){alert('復元できませんでした。\n'+err.message);}});
       el('edit-modal').addEventListener('click',e=>{if(e.target===el('edit-modal'))closeModal();});
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('edit-modal').hidden)closeModal();});
       window.addEventListener('focus',render);document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
       window.fixedCostBackupBridge=Object.freeze({
         key:KEY,
-        read(){if(!storageReady)throw Error('固定費データを正常に読み込めていません。');return validate(snapshotState());},
+        read(){if(!storageReady||localStorage.getItem(KEY)!==lastStored)throw Error('固定費データが未読込、または別画面で更新されています。再読み込みしてから保存してください。');return validate(snapshotState());},
         validate,
-        adopt(next){state=next;storageReady=true;el('storage-warning').hidden=true;render();}
+        adopt(next){state=next;lastStored=JSON.stringify(next);storageReady=true;el('storage-warning').hidden=true;render();}
       });
       render();
     })();
   </script>
-  <script src="assets.js?v=19" defer></script>
+  <script src="assets.js?v=191" defer></script>
 </body>
 </html>
