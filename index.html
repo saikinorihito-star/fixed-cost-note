@@ -41,6 +41,20 @@
     #assets-chart svg{overflow:visible}
     #assets-chart .empty{padding:30px 10px}
     @media (max-width:390px){.assets-compare-amount{font-size:16px}}
+    .asset-input-inline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+    .asset-input-inline .btn{grid-column:1/-1}
+    .asset-invest-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .asset-invest-value{font-size:21px;font-weight:850;overflow-wrap:anywhere;line-height:1.5}
+    .asset-invest-value.positive,.asset-gain.positive{color:#147852}
+    .asset-invest-value.negative,.asset-gain.negative{color:#b13d4a}
+    .asset-manual-line{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 0;border-top:1px solid #e1e9f1}
+    .asset-manual-line .btn{flex-shrink:0}
+    .asset-io{display:flex;flex-wrap:wrap;gap:8px}
+    .asset-io .btn{flex:1}
+    .asset-chart-choose{width:100%;margin:0 0 6px}
+    .asset-gain{font-size:12px;font-weight:750;margin:5px 0 0}
+    @media(max-width:390px){.asset-invest-value{font-size:17px}}
+
     @media (max-width:390px){.asset-total{font-size:30px}}
   </style>
 </head>
@@ -74,7 +88,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">契約データはこの端末のこのWebアプリ内に保存します。別の端末には自動で同期されません。ブラウザのデータ消去や機種変更に備え、定期的にバックアップしてください。</p><div class="button-row"><button class="btn primary" data-action="export">⬇ バックアップ保存</button><button class="btn soft" data-action="import">⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">復元すると現在の全データが置き換わります。確認画面が出ます。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.3 ・ 資産推移と前月比・前年同月比</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.4 ・ 資産推移・元本・CSV</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -83,6 +97,15 @@
         <div class="stat-row"><div class="stat"><span>資産の件数</span><b id="assets-count">0件</b></div><div class="stat"><span>更新方式</span><b style="font-size:15px">手入力</b></div></div>
         <p class="help">日本円で入力した評価額の合計です。株価や口座残高は自動取得しません。過去データは記録開始日以降のみ蓄積します。</p>
       </div>
+      <div class="card" id="assets-invest-summary">
+        <h3 style="font-size:15px;margin:0 0 12px">投資元本・評価損益</h3>
+        <div class="asset-invest-grid">
+          <div class="stat"><span>元本登録済みの投資評価額</span><b id="assets-invest-value">¥0</b></div>
+          <div class="stat"><span>登録した投資元本</span><b id="assets-invest-basis">¥0</b></div>
+          <div class="stat" style="grid-column:1/-1"><span>評価損益・損益率</span><div class="asset-invest-value" id="assets-invest-gain">未登録</div><div class="tiny muted" id="assets-invest-rate"></div></div>
+        </div>
+        <p class="help" id="assets-invest-note">株式・投資信託・債券について、元本を登録した資産だけを集計します。実現損益・配当・税金・手数料は反映しません。</p>
+      </div>
       <div id="assets-warning" class="alert" hidden role="alert">資産データの読み込み・保存に失敗しています。既存データを上書きせずバックアップを確認してください。</div>
       <div class="assets-compare-grid">
         <div class="card assets-compare"><p class="summary-title">前月比</p><div class="assets-compare-amount" id="assets-mom">比較データなし</div><p class="help" id="assets-mom-detail">前月の記録がありません</p></div>
@@ -90,7 +113,29 @@
       </div>
       <div class="section-head"><h2>資産総額の推移</h2><select id="assets-chart-range" class="input assets-chart-range" aria-label="グラフの表示期間"><option value="12">直近12か月</option><option value="24">直近24か月</option><option value="all">全期間</option></select></div>
       <div class="card"><div id="assets-chart" aria-live="polite"></div><p class="help">金額の変更・資産の追加・削除時に総額を記録します。変化がない月も「本日の総額を記録」を押すと記録できます。グラフは各月の最後の記録を使用し、記録がない月は補完しません。</p><button type="button" class="btn small soft" data-asset-action="snapshot">＋ 本日の総額を記録</button><p class="help">前月比・前年同月比は月内の最新記録同士の比較です。入出金も含む資産総額の変化であり、投資の運用成績ではありません。</p></div>
+      <div class="section-head"><h2>過去の月末資産額を登録</h2></div>
+      <div class="card">
+        <form id="assets-month-form" class="asset-input-inline">
+          <div class="field"><label for="assets-month">対象月 *</label><input class="input" id="assets-month" type="month" required></div>
+          <div class="field"><label for="assets-month-total">その月の資産総額（円） *</label><input class="input" id="assets-month-total" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" required></div>
+          <button type="submit" class="btn primary">月末資産額を保存</button>
+        </form>
+        <p class="help">過去の月の資産総額を登録します。同じ月は上書きします。過去の自動記録と重なる場合は手動入力の金額を優先します。現在月・未来月は登録できません。</p>
+        <div id="assets-month-list"></div>
+      </div>
       <div class="section-head"><h2>資産一覧</h2><button type="button" class="btn primary" data-asset-action="new">＋ 資産を登録</button></div><div id="assets-list" class="asset-list"></div>
+      <div class="section-head"><h2>資産ごとの評価額推移</h2></div>
+      <div class="card">
+        <select id="assets-individual-select" class="input asset-chart-choose" aria-label="推移を表示する資産を選択"></select>
+        <div id="assets-individual-chart"></div>
+        <p class="help">選んだ資産の評価額を月単位で表示します。過去の月を個別に入力したい場合は、下の「資産別の過去評価額」から登録できます。</p>
+        <form id="assets-individual-month-form" class="asset-input-inline">
+          <div class="field"><label for="assets-individual-month">資産別の対象月</label><input id="assets-individual-month" class="input" type="month" required></div>
+          <div class="field"><label for="assets-individual-amount">その月の評価額（円）</label><input id="assets-individual-amount" class="input" type="number" min="0" max="1000000000000" step="1" required inputmode="numeric"></div>
+          <button type="submit" class="btn soft">資産別の過去評価額を保存</button>
+        </form>
+        <div id="assets-individual-month-list"></div>
+      </div>
       <div class="section-head"><h2>種類別の内訳</h2></div><div id="assets-breakdown" class="card"></div>
       <div class="section-head"><h2>評価額の変更履歴</h2></div><div id="assets-history" class="card"></div>
       <div class="section-head"><h2>資産データのバックアップ・復元</h2></div>
@@ -99,6 +144,13 @@
         <div class="button-row"><button class="btn primary" data-asset-action="export">⬇ 資産バックアップ</button><button class="btn soft" data-asset-action="import">⬆ 資産を復元</button></div>
         <input type="file" id="assets-import-file" accept=".json,application/json" hidden>
         <p class="help">復元すると現在の資産情報を置き換えます。固定費データには影響しません。</p>
+      </div>
+      <div class="section-head"><h2>Excel・CSVの入出力</h2></div>
+      <div class="card">
+        <p class="asset-description">「資産一覧CSV」をExcelで編集できます。CSVを取り込むと、資産名と種類が一致したものは更新し、それ以外は追加します。既存の資産は削除しません。</p>
+        <div class="asset-io"><button type="button" class="btn primary" data-asset-action="csv-export">⬇ 資産一覧CSV</button><button type="button" class="btn soft" data-asset-action="csv-import">⬆ CSVから登録</button></div>
+        <input type="file" id="assets-csv-import-file" accept=".csv,text/csv" hidden>
+        <p class="help">CSVには過去の変更履歴や月別記録を含めません。CSV取込前には、上のJSONバックアップも保存してください。Excel用のUTF-8（BOM付き）で出力します。</p>
       </div>
       <p class="asset-description">銀行口座・証券口座とは連携しません。口座番号、パスワード、暗証番号を登録しないでください。</p>
     </section>
@@ -123,6 +175,7 @@
       <div class="field wide"><label for="assets-name">資産名 *</label><input id="assets-name" class="input" maxlength="120" required placeholder="例：生活用預金、国内株式"></div>
       <div class="field"><label for="assets-type">種類 *</label><select id="assets-type" class="input" required></select></div>
       <div class="field"><label for="assets-amount">残高・評価額（円） *</label><input id="assets-amount" class="input" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" required placeholder="例：500000"></div>
+      <div class="field wide" id="assets-cost-row" hidden><label for="assets-cost-basis">投資元本・取得価額（円）</label><input id="assets-cost-basis" class="input" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" placeholder="未入力の場合は損益計算しません"><p class="help">株式・投資信託・債券のみ。残存保有分の取得価額を入力してください。</p></div>
       <div class="field wide"><label for="assets-date">評価日 *</label><input id="assets-date" class="input" type="date" required></div>
       <div class="field wide"><label for="assets-note">メモ（任意）</label><textarea id="assets-note" class="input" maxlength="600" placeholder="口座番号やパスワードは入力しないでください"></textarea></div>
     </div><div class="modal-foot"><button type="button" class="btn outline" data-asset-action="close">キャンセル</button><button type="submit" class="btn primary">保存する</button></div></form>
@@ -241,6 +294,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=13" defer></script>
+  <script src="assets.js?v=14" defer></script>
 </body>
 </html>
