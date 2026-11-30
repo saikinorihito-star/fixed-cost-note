@@ -34,6 +34,13 @@
      a.monthly.sort((x,y)=>x.month.localeCompare(y.month));
      if(a.monthly.length>240)a.monthly=a.monthly.slice(-240);
    }
+   const typeTotals=new Map();
+   for(const a of data.assets)typeTotals.set(a.type,(typeTotals.get(a.type)||0)+a.amount);
+   if(!Array.isArray(data.typeAuto))data.typeAuto=[];
+   for(const p of data.typeAuto)if(p.month===month&&!typeTotals.has(p.type))typeTotals.set(p.type,0);
+   data.typeAuto=data.typeAuto.filter(p=>p.month!==month);
+   for(const [type,amount] of typeTotals)data.typeAuto.push({type,month,amount});
+   data.typeAuto.sort((a,b)=>a.month.localeCompare(b.month)||a.type.localeCompare(b.type,'ja'));
    const date=today(),total=totalAssets();
    if(!Array.isArray(data.snapshots))data.snapshots=[];
    const found=data.snapshots.find(s=>s.date===date);
@@ -201,14 +208,21 @@
       if(pairs.has(key))throw Error('種類別の過去記録が重複しています。');
       pairs.add(key);
     }
+    const typeAuto=obj.typeAuto===undefined?[]:obj.typeAuto;
+    if(!Array.isArray(typeAuto)||typeAuto.length>24000)throw Error('種類別の自動記録が上限を超えています。');
+    const autoPairs=new Set();
+    for(const p of typeAuto){
+      if(!p||!types.includes(p.type)||!validMonth(p.month)||!validTotal(p.amount))throw Error('種類別の自動記録が不正です。');
+      const key=JSON.stringify([p.type,p.month]);if(autoPairs.has(key))throw Error('種類別の自動記録が重複しています。');autoPairs.add(key);
+    }
     const startBaseline=obj.startBaseline??null;
     if(startBaseline!==null&&(!isDate(startBaseline.date)||!validTotal(startBaseline.total)))throw Error('開始時点の資産記録が不正です。');
     return {version:1,startBaseline:startBaseline===null?null:{date:startBaseline.date,total:startBaseline.total},assets:obj.assets,snapshots:[...snapshots].sort((a,b)=>a.date.localeCompare(b.date)),
       monthlyManual:[...monthlyManual].sort((x,y)=>x.month.localeCompare(y.month)),
       types:[...types],investmentTypes:[...investmentTypes],
-      typeMonthly:[...typeMonthly].sort((a,b)=>a.month.localeCompare(b.month)||a.type.localeCompare(b.type,'ja'))};
+      typeMonthly:[...typeMonthly].sort((a,b)=>a.month.localeCompare(b.month)||a.type.localeCompare(b.type,'ja')),typeAuto:[...typeAuto].sort((a,b)=>a.month.localeCompare(b.month)||a.type.localeCompare(b.type,'ja'))};
   }
-  let data={version:1,assets:[],snapshots:[],monthlyManual:[],types:[...DEFAULT_TYPES],investmentTypes:[...DEFAULT_INVEST],typeMonthly:[]},ready=true;
+  let data={version:1,assets:[],snapshots:[],monthlyManual:[],types:[...DEFAULT_TYPES],investmentTypes:[...DEFAULT_INVEST],typeMonthly:[],typeAuto:[]},ready=true;
   function syncTypes(){
     TYPES=[...data.types];
     INVEST.clear();
@@ -228,7 +242,7 @@
   }
   function notify(msg){const t=$('toast');t.textContent=msg;t.hidden=false;setTimeout(()=>{if(t.textContent===msg)t.hidden=true;},3200);}
   function commit(before,msg,shouldRecord=true){
-    if(shouldRecord)recordSnapshot();
+    try{if(shouldRecord)recordSnapshot();validate(copy(data));}catch(err){data=before;syncTypes();renderAssets();notify('保存できません：'+err.message);return false;}
     syncTypes();
     if(!save()){data=before;syncTypes();renderAssets();notify('保存できませんでした。保存設定を確認してください。');return false;}
     renderAssets();notify(msg);return true;
@@ -334,7 +348,7 @@
       const val=n=>r[idx[n]];
       const name=csvUnquoteValue(val(0)).trim(),type=csvUnquoteValue(val(1)).trim(),
         amount=parseWholeMoney(val(2)),date=val(3).trim(),note=csvUnquoteValue(val(4));
-      if(!name||name.length>120||!TYPES.includes(type)||!validMoney(amount)||!isDate(date)||note.length>600)
+      if(!name||name.length>120||!TYPES.includes(type)||!validMoney(amount)||!isDate(date)||date>today()||note.length>600)
         throw Error((i+2)+'行目の値が不正です。資産名、種類、金額、日付を確認してください。');
       const key=type+'\u0000'+name.toLocaleLowerCase('ja');
       if(keys.has(key))throw Error((i+2)+'行目の資産名と種類が重複しています。');
@@ -353,11 +367,12 @@
     }
     if(data.assets.length+rows.filter(x=>!oldMap.has(x.key)).length>1000)
       throw Error('登録できる資産は1000件までです。');
+    for(const r of rows){const a=oldMap.get(r.key);if(a&&a.date<=today()&&r.date<a.date)throw Error('「'+a.name+'」のCSV評価日が現在の評価日より古いため、取込を中止しました。');}
     for(const r of rows){
       const a=oldMap.get(r.key);
       if(a){
         updates++;
-        if(a.amount!==r.amount){a.history.push({date:today(),from:a.amount,to:r.amount});if(a.history.length>200)a.history=a.history.slice(-200);}
+        if(a.amount!==r.amount){a.history.push({date:r.date,from:a.amount,to:r.amount});if(a.history.length>200)a.history=a.history.slice(-200);}
         Object.assign(a,{name:r.name,type:r.type,amount:r.amount,date:r.date,note:r.note});
       }else{
         additions++;
@@ -372,7 +387,7 @@
   function renderTypeSettings(){
     $('assets-type-list').innerHTML=TYPES.map(type=>{
       const number=data.assets.filter(a=>a.type===type).length;
-      const historyCount=data.typeMonthly.filter(p=>p.type===type).length;
+      const historyCount=new Set([...data.typeMonthly,...(data.typeAuto||[])].filter(p=>p.type===type).map(p=>p.month)).size;
       const blocked=number>0||historyCount>0||TYPES.length===1;
       return '<div class="asset-type-row"><div><b>'+esc(type)+'</b><div class="tiny muted">'+number+'件の資産・'+historyCount+'か月の過去記録</div>'+
         '</div><div class="asset-type-actions">'+
@@ -390,9 +405,10 @@
     const type=selectedType;
     const manual=data.typeMonthly.filter(p=>p.type===type).sort((a,b)=>a.month.localeCompare(b.month));
     const current=today().slice(0,7);
-    const monthly=new Map(manual.filter(p=>p.month<current).map(p=>[p.month,{month:p.month,amount:p.amount,source:'manual'}]));
-    const currentTotal=data.assets.filter(a=>a.type===type).reduce((sum,a)=>sum+a.amount,0);
-    monthly.set(current,{month:current,amount:currentTotal,source:'auto'});
+    const monthly=new Map((data.typeAuto||[]).filter(p=>p.type===type&&p.month<=current).map(p=>[p.month,{...p,source:'auto'}]));
+    for(const p of manual.filter(p=>p.month<current))monthly.set(p.month,{...p,source:'manual'});
+    const registered=data.assets.filter(a=>a.type===type);
+    if(registered.length)monthly.set(current,{month:current,amount:registered.reduce((sum,a)=>sum+a.amount,0),source:'auto'});
     const range=$('assets-chart-range').value||'12';
     const recordedMonths=[...monthly.keys()].sort();
     const start=range==='all'?(recordedMonths[0]||current):plusMonths(current,-Number(range)+1);
@@ -546,7 +562,8 @@ function installQuick(){
     $('assets-type').innerHTML=TYPES.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
     $('assets-type').value=a?a.type:TYPES[0];
     $('assets-amount').value=a?a.amount:'';
-    $('assets-date').value=a&&!quick?a.date:today();
+    $('assets-date').value=a&&!quick&&a.date<=today()?a.date:today();
+    $('assets-date').max=today();$('assets-date').min=a&&a.date<=today()?a.date:'';
     $('assets-note').value=a?a.note:'';
     $('assets-modal').hidden=false;document.body.style.overflow='hidden';(quick?$('assets-amount'):$('assets-name')).focus();
   }
@@ -555,10 +572,11 @@ function installQuick(){
     e.preventDefault();
     const id=$('assets-edit-id').value,name=$('assets-name').value.trim(),type=$('assets-type').value,
       amount=Number($('assets-amount').value),date=$('assets-date').value,note=$('assets-note').value.trim();
-    if(!name||name.length>120||!TYPES.includes(type)||String($('assets-amount').value).trim()===''||!validMoney(amount)||!isDate(date)||note.length>600){notify('入力内容を確認してください。');return;}
+    if(!name||name.length>120||!TYPES.includes(type)||String($('assets-amount').value).trim()===''||!validMoney(amount)||!isDate(date)||date>today()||note.length>600){notify('入力内容を確認してください。');return;}
     const before=copy(data);
     if(id){
       const a=data.assets.find(x=>x.id===id);if(!a){notify('資産が見つかりません。');return;}
+      if(date>today()||(a.date<=today()&&date<a.date)){notify('前回評価日から本日までの日付を選択してください。');return;}
       if(a.amount!==amount){a.history.push({date,from:a.amount,to:amount});if(a.history.length>200)a.history=a.history.slice(-200);}
       Object.assign(a,{name,type,amount,date,note});
     }else{
@@ -585,13 +603,14 @@ function installQuick(){
       data.investmentTypes=data.investmentTypes.map(t=>t===old?name:t);
       data.assets.forEach(a=>{if(a.type===old)a.type=name;});
       data.typeMonthly.forEach(p=>{if(p.type===old)p.type=name;});
+      (data.typeAuto||[]).forEach(p=>{if(p.type===old)p.type=name;});
       if(selectedType===old)selectedType=name;
       commit(before,'種類名を変更しました。',false);
     }
     if(act==='type-delete'){
       const type=b.dataset.type;
       if(!TYPES.includes(type))return;
-      if(TYPES.length<=1||data.assets.some(a=>a.type===type)||data.typeMonthly.some(p=>p.type===type)){
+      if(TYPES.length<=1||data.assets.some(a=>a.type===type)||data.typeMonthly.some(p=>p.type===type)||(data.typeAuto||[]).some(p=>p.type===type)){
         notify('使用中・過去記録がある種類、または最後の1種類は削除できません。');return;
       }
       if(!confirm('資産の種類「'+type+'」を削除しますか？'))return;
@@ -813,6 +832,8 @@ function installHistoricalCSV(){
     if(long&&(labelSel.value===''||amountSel.value===''||new Set([di,li,ai]).size!==3))throw Error('日付・種類（資産名）・金額の異なる3列を指定してください。');
     const mappings=long?[]:headers.map((h,i)=>({i,d:i===di?'':$('history-csv-map-'+i)?.value||''})).filter(x=>x.d);
     if(!long&&!mappings.length)throw Error('読み込む金額の列を指定してください。');
+    const destKeys=mappings.map(x=>x.d.startsWith('new:')?'type:'+norm(x.d.slice(4)):x.d.startsWith('type:')?'type:'+norm(x.d.slice(5)):x.d);
+    if(new Set(destKeys).size!==destKeys.length)throw Error('複数の列が同じ登録先です。列の指定を確認してください。');
     const initialize=!!initial?.checked;
     if(initialize&&(data.assets.length!==0||long))throw Error('現在の資産の一括初期登録は、資産0件の横形式CSVのみ対応します。');
     const next=copy(data),newTypes=new Set(),latest=new Map(),seen=new Map();
@@ -886,6 +907,7 @@ function installHistoricalCSV(){
       }else if(p.dest.startsWith('type:')){
         const type=p.dest.slice(5);
         items=next.typeMonthly;existing=items.find(x=>x.type===type&&x.month===p.month);
+        already=(next.typeAuto||[]).some(x=>x.type===type&&x.month===p.month);
         record={type,month:p.month,amount:p.amount};description='種類：'+type;
       }else{
         const a=next.assets.find(x=>x.id===p.dest.slice(6));
@@ -968,6 +990,8 @@ function installCombinedBackup(){
     return validate(copy(data));
   }
   function adoptAssets(next){
+    if($('assets-quick-modal')&&!$('assets-quick-modal').hidden)closeQuick();
+    if(!$('assets-modal').hidden)closeForm();
     data=next;lastStored=JSON.stringify(next);ready=true;$('assets-warning').hidden=true;
     syncTypes();renderAssets();
   }
