@@ -516,7 +516,7 @@ function updateQuickViewport(){
 }
 let quickAssetId='',quickPreviousOverflow='';
 function closeQuick(){
-  const panel=$('assets-quick-modal');if(!panel)return;
+  const panel=$('assets-quick-modal');if(!panel||panel.hidden)return;
   $('assets-quick-amount').blur();panel.hidden=true;quickAssetId='';
   document.body.style.overflow=quickPreviousOverflow;
 }
@@ -896,6 +896,8 @@ function installHistoricalCSV(){
       next.snapshots=next.snapshots.filter(x=>x.date!==initialDate&&!(x.date.slice(0,7)===current&&x.total===0));
       if(next.snapshots.some(x=>x.date>initialDate&&x.date.slice(0,7)===current))throw Error('CSVより新しい当月記録があるため、初期登録できません。');
       next.snapshots.push({date:initialDate,total:initialTotal});
+      next.typeAuto=(next.typeAuto||[]).filter(p=>p.month!==current);
+      for(const p of components)next.typeAuto.push({type:p.dest.slice(5),month:current,amount:p.amount});
       changes.push({description:'現在の総資産',month:current,amount:initialTotal});
     }
     for(const p of [...latest.values()].filter(p=>p.month<current).sort((a,b)=>a.month.localeCompare(b.month)||a.dest.localeCompare(b.dest,'ja'))){
