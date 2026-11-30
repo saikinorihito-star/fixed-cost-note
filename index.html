@@ -61,6 +61,7 @@
     .asset-home-label{font-weight:700;font-size:13px;color:#c5d9ed;margin:0}
     .asset-home-total{font-size:clamp(29px,8.6vw,47px);font-weight:850;letter-spacing:-.045em;line-height:1.2;overflow-wrap:anywhere;margin:7px 0 6px;font-variant-numeric:tabular-nums}
     .asset-home-subtitle{margin:0;font-size:11px;color:#bbd0e4}
+    .asset-lifetime{margin-top:13px;padding-top:11px;border-top:1px solid #ffffff24}.asset-lifetime-label{font-size:11px;font-weight:750;color:#c9ddf2;margin-bottom:6px}.asset-lifetime-values{display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-variant-numeric:tabular-nums;font-weight:800;color:#cbd8e7}.asset-lifetime-amount{font-size:17px;border-radius:10px;padding:5px 8px;background:#ffffff12;overflow-wrap:anywhere}.asset-lifetime-rate{font-size:15px}.asset-lifetime-values .gain{color:#63e6a2}.asset-lifetime-values .loss{color:#ff9ba4}.asset-lifetime-detail{font-size:11px;color:#c0d2e5;margin:7px 0 0;overflow-wrap:anywhere}.asset-baseline-details{margin:12px 0}.asset-baseline-details summary{cursor:pointer;font-size:13px;font-weight:750;color:#365a7b}
     .asset-home-overview .assets-compare-grid{gap:10px;margin-top:10px}
     .asset-home-overview .assets-compare{border-radius:15px;padding:15px 13px 13px;box-shadow:0 4px 15px #1a365210;min-width:0;margin:0;display:flex;flex-direction:column}
     .asset-home-compare-label{font-size:13px;font-weight:800;color:#3f5a75;margin:0;line-height:1.35}
@@ -141,7 +142,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.11 ・ 現在資産のCSV初期登録</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.12 ・ 全期間の資産増減</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -154,6 +155,11 @@
           <p class="asset-home-label">総資産</p>
           <div class="asset-home-total" id="assets-total" aria-live="polite">未登録</div>
           <p class="asset-home-subtitle">登録済みの資産評価額の合計</p>
+          <div class="asset-lifetime" aria-label="開始時点からの資産増減" aria-live="polite">
+            <div class="asset-lifetime-label">開始時点からの増減（全期間）</div>
+            <div class="asset-lifetime-values"><span class="asset-lifetime-amount" id="assets-lifetime-amount">比較データなし</span><span class="asset-lifetime-rate" id="assets-lifetime-rate"></span></div>
+            <p class="asset-lifetime-detail" id="assets-lifetime-detail">開始時点の資産記録がありません</p>
+          </div>
         </div>
         <div class="assets-compare-grid" aria-label="総資産の前月比・前年比">
           <div class="card assets-compare">
@@ -216,6 +222,17 @@
           <button type="submit" class="btn primary">月末資産額を保存</button>
         </form>
         <p class="help">過去の月の資産総額を登録します。同じ月は上書きします。過去の自動記録と重なる場合は手動入力の金額を優先します。現在月・未来月は登録できません。</p>
+        <details class="asset-baseline-details" id="assets-baseline-details">
+          <summary>全期間の開始日・開始時点の資産額を設定（任意）</summary>
+          <p class="help">最初の月末記録より前の資産額が分かる場合などに設定します。未設定の場合は最初の月次記録を基準とします。月次データや現在残高は変更せず、増減額・増減率の基準だけ変更します。</p>
+          <p class="help" id="assets-baseline-status"></p>
+          <form id="assets-baseline-form" class="asset-input-inline" style="margin-top:10px">
+            <div class="field"><label for="assets-baseline-date">開始日</label><input id="assets-baseline-date" class="input" type="date" required></div>
+            <div class="field"><label for="assets-baseline-total">開始時点の総資産（円）</label><input id="assets-baseline-total" class="input" type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" required></div>
+            <button type="submit" class="btn primary">開始時点を保存</button>
+            <button type="button" class="btn soft" id="assets-baseline-clear">自動計算に戻す</button>
+          </form>
+        </details>
         <div id="assets-month-list"></div>
       </div>
       <div class="section-head"><h2>資産一覧</h2><button type="button" class="btn primary" data-asset-action="new">＋ 資産を登録</button></div><div id="assets-list" class="asset-list"></div>
@@ -418,6 +435,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=111" defer></script>
+  <script src="assets.js?v=112" defer></script>
 </body>
 </html>
