@@ -743,6 +743,7 @@ function installHistoricalCSV(){
   file.addEventListener('change',async e=>{
     const selected=e.target.files[0];e.target.value='';if(!selected||reading)return;
     reading=true;pending=null;apply.disabled=true;panel.hidden=true;rows=[];headers=[];
+    create.checked=false;overwrite.checked=false;result.textContent='';$('history-csv-filename').textContent='';
     try{
       if(selected.size>8*1024*1024)throw Error('8MB以内のCSVを選択してください。');
       const bytes=await selected.arrayBuffer();let text;
