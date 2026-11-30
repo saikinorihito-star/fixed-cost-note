@@ -234,6 +234,17 @@
     body.assets-mode .quick-modal-actions button:focus-visible{outline:2px solid #a2a6ff;outline-offset:-3px}
     body.assets-mode .quick-modal input[type=date]{min-width:0}
     body.assets-mode #assets-warning{color:#80510b}
+    html.assets-mode{background:#101016;color-scheme:dark}
+    body.assets-mode{min-height:100vh;min-height:100dvh;background:#101016}
+    .trend-selected-summary{margin:12px 0 5px}
+    .trend-selected-total{font-size:clamp(24px,8vw,44px);font-weight:800;letter-spacing:-.04em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    .trend-selected-change{font-size:12px;color:#aab0c3;line-height:1.6;overflow-wrap:anywhere}
+    .trend-selected-change.gain{color:#63e6a2}.trend-selected-change.loss{color:#ff9ba4}
+    #assets-trend-svg:focus-visible{outline:2px solid #929bff;outline-offset:2px}
+    .trend-detail{border-top:1px solid #353646;padding-top:12px;margin-top:12px}
+    .trend-detail h3{font-size:14px;margin:0 0 7px;overflow-wrap:anywhere}
+    .composition-date{margin:10px 0;font-variant-numeric:tabular-nums}
+    #assets-portfolio-donut .btn,#assets-trend-detail .btn{margin-top:8px}
   </style>
 </head>
 <body class="assets-mode">
@@ -266,7 +277,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.14.1 ・ 安定性改善</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.15 ・ グラフ選択と構成表示</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -320,7 +331,10 @@
             <option value="12">直近12か月</option><option value="24">直近24か月</option><option value="all">全期間</option>
           </select>
         </div>
-        <div id="assets-chart" aria-live="polite"></div>
+        <div class="trend-selected-summary" aria-live="polite"><p class="help">選択した時点の総資産</p><div id="assets-trend-selected" class="trend-selected-total">記録なし</div><div id="assets-trend-change" class="trend-selected-change"></div></div>
+        <div id="assets-chart"></div>
+        <p class="help">グラフをタップ・左右にドラッグすると、記録した月の金額を確認できます。</p>
+        <div id="assets-trend-detail" class="trend-detail" aria-live="polite"></div>
         <div class="asset-home-chart-actions">
           <button type="button" class="btn soft small" data-asset-action="snapshot">＋ 本日の総額を記録</button>
           <span class="asset-home-chart-hint">手入力の評価額を記録</span>
@@ -363,7 +377,7 @@
         <details class="simple-settings-group"><summary>資産の詳細編集・削除<span aria-hidden="true">›</span></summary><div class="simple-settings-content" id="assets-manage-list"></div></details>
       </section>
       <section data-asset-page="portfolio" hidden>
-        <div class="card simple-home-card"><div class="simple-card-heading"><h2>資産の構成</h2></div><div id="assets-portfolio-donut"></div></div>
+        <div class="card simple-home-card"><div class="simple-card-heading"><h2>資産の構成</h2></div><label class="help" for="assets-portfolio-month">表示時点</label><select id="assets-portfolio-month" class="input" aria-label="ポートフォリオの表示時点"></select><div id="assets-portfolio-donut"></div></div>
         <details class="simple-settings-group"><summary>種類別の金額<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>種類別の内訳</h2></div><div id="assets-breakdown" class="card"></div>
 </div></details>
       </section>
@@ -444,7 +458,7 @@
         <p class="help">CSVには過去の変更履歴や月別記録を含めません。CSV取込前には、上のJSONバックアップも保存してください。Excel用のUTF-8（BOM付き）で出力します。</p>
       </div>
       <p class="asset-description">銀行口座・証券口座とは連携しません。口座番号、パスワード、暗証番号を登録しないでください。</p></div></details>
-        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.14.1</p>
+        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.15</p>
       </section>
     </section>
   </main>
@@ -617,6 +631,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=1141" defer></script>
+  <script src="assets.js?v=115" defer></script>
 </body>
 </html>
