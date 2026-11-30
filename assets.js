@@ -23,7 +23,7 @@
   const copy=obj=>JSON.parse(JSON.stringify(obj));
 
  const totalAssets=()=>data.assets.reduce((s,a)=>s+a.amount,0);
- function recordSnapshot(){
+ function recordSnapshot(previous=null){
    // Keep one valuation per asset per calendar month. Never infer past amounts.
    const month=today().slice(0,7);
    for(const a of data.assets){
@@ -36,6 +36,7 @@
    }
    const typeTotals=new Map();
    for(const a of data.assets)typeTotals.set(a.type,(typeTotals.get(a.type)||0)+a.amount);
+   if(previous)for(const a of previous.assets)if(TYPES.includes(a.type)&&!typeTotals.has(a.type))typeTotals.set(a.type,0);
    if(!Array.isArray(data.typeAuto))data.typeAuto=[];
    for(const p of data.typeAuto)if(p.month===month&&!typeTotals.has(p.type))typeTotals.set(p.type,0);
    data.typeAuto=data.typeAuto.filter(p=>p.month!==month);
@@ -83,16 +84,19 @@ function typeColor(type){
   const index=Object.prototype.hasOwnProperty.call(preferred,key)?preferred[key]:4+Math.max(0,TYPES.indexOf(type))%4;
   return colors[index];
 }
-function recordedView(month,live=false){
+function recordedView(month,live=false,index=null){
   const now=today().slice(0,7);
   if(live&&data.assets.length){
     const sums=new Map();
     for(const a of data.assets)sums.set(a.type,(sums.get(a.type)||0)+a.amount);
     return {month:now,date:'現在の登録残高',total:totalAssets(),groups:[...sums].map(([type,amount])=>({type,amount,color:typeColor(type)})).sort((a,b)=>b.amount-a.amount),live:true};
   }
-  const snapshot=monthlyPoints().get(month),sums=new Map();
-  for(const p of data.typeAuto||[])if(p.month===month)sums.set(p.type,p.amount);
-  for(const p of data.typeMonthly||[])if(p.month===month)sums.set(p.type,p.amount);
+  const snapshot=(index?index.points:monthlyPoints()).get(month),sums=new Map();
+  if(index){for(const [type,amount] of index.byMonth.get(month)||[])sums.set(type,amount);}
+  else{
+    for(const p of data.typeAuto||[])if(p.month===month)sums.set(p.type,p.amount);
+    for(const p of data.typeMonthly||[])if(p.month===month)sums.set(p.type,p.amount);
+  }
   // Current categories may be used only if a total was actually captured on the same date and agrees.
   if(month===now&&snapshot&&!snapshot.manual&&data.assets.length&&snapshot.date===today()&&snapshot.total===totalAssets()&&!sums.size){
     sums.clear();for(const a of data.assets)sums.set(a.type,(sums.get(a.type)||0)+a.amount);
@@ -137,11 +141,11 @@ function updateTrendSelection(month){
   if(!trendState)return;
   const p=trendState.observed.find(v=>v.month===month);if(!p)return;
   selectedTrendMonth=month;
-  const view=recordedView(month);
+  const view=recordedView(month,false,trendState.index);
   const selected=$('assets-trend-selected'),detail=$('assets-trend-detail'),change=$('assets-trend-change');
   if(selected)selected.textContent=money(p.snapshot.total);
   if(detail)detail.innerHTML=`<h3>${esc(view.date)}の内訳</h3>`+compositionMarkup(view,false);
-  const all=monthlyPoints(),first=[...all.entries()].sort((a,b)=>a[0].localeCompare(b[0]))[0];
+  const all=trendState.index?.points||monthlyPoints(),first=[...all.entries()].sort((a,b)=>a[0].localeCompare(b[0]))[0];
   const base=data.startBaseline&&(p.snapshot.manual?data.startBaseline.date.slice(0,7)<=month:data.startBaseline.date<=p.snapshot.date)?data.startBaseline:first?.[0]<=month?first[1]:null;
   if(change){
     const diff=base?p.snapshot.total-base.total:null;
@@ -161,7 +165,10 @@ function renderChart(){
   const observed=months.map((month,index)=>({month,index,snapshot:monthsMap.get(month)})).filter(p=>p.snapshot);
   if(!observed.length){trendState=null;target.innerHTML='<div class="empty">表示期間に資産評価額の記録がありません。</div>';if($('assets-trend-selected'))$('assets-trend-selected').textContent='記録なし';if($('assets-trend-change'))$('assets-trend-change').textContent='';if($('assets-trend-detail'))$('assets-trend-detail').innerHTML='';return;}
   const W=680,H=330,L=65,R=19,T=18,B=40;
-  const views=observed.map(p=>({...p,view:recordedView(p.month)}));
+  const byMonth=new Map();
+  for(const records of [data.typeAuto||[],data.typeMonthly||[]])for(const p of records){if(!byMonth.has(p.month))byMonth.set(p.month,new Map());byMonth.get(p.month).set(p.type,p.amount);}
+  const index={points:monthsMap,byMonth};
+  const views=observed.map(p=>({...p,view:recordedView(p.month,false,index)}));
   const categoryNames=[...new Set(views.flatMap(p=>p.view.groups.map(g=>g.type)))];
   const max=views.reduce((max,p)=>p.view.groups.reduce((m,g)=>Math.max(m,g.amount),Math.max(max,p.snapshot.total)),100)*1.07;
   const x=i=>L+(months.length===1?(W-L-R)/2:i*(W-L-R)/(months.length-1)),y=n=>T+(H-T-B)*(1-n/max);
@@ -172,7 +179,7 @@ function renderChart(){
   const categoryLines=categoryNames.map(type=>{const points=views.flatMap(p=>{const g=p.view.groups.find(g=>g.type===type);return g?[{index:p.index,amount:g.amount}]:[];});return `<path d="${pathOf(points)}" fill="none" stroke="${typeColor(type)}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>${points.map(p=>`<circle cx="${x(p.index)}" cy="${y(p.amount)}" r="2.5" fill="${typeColor(type)}"/>`).join("")}`;}).join('');
   const totalPath=pathOf(observed.map(p=>({index:p.index,amount:p.snapshot.total})));
   target.innerHTML=`<svg id="assets-trend-svg" tabindex="0" viewBox="0 0 ${W} ${H}" role="img" style="width:100%;display:block;touch-action:pan-y"><g>${axes}</g>${categoryLines}<path d="${totalPath}" fill="none" stroke="#f1f2ff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>${observed.map(p=>`<circle cx="${x(p.index)}" cy="${y(p.snapshot.total)}" r="3" fill="#f1f2ff"/>`).join('')}<line id="assets-trend-cursor" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#a5aabe" stroke-width="1.5" stroke-dasharray="5 5"/><circle id="assets-trend-dot" r="6" fill="#101016" stroke="#fff" stroke-width="3"/>${ticks}</svg>`;
-  trendState={observed,x,y,W,H};
+  trendState={observed,x,y,W,H,index};
   updateTrendSelection(observed.some(p=>p.month===selectedTrendMonth)?selectedTrendMonth:observed.at(-1).month);
 }
 function installTrendSelection(){
@@ -183,7 +190,7 @@ function installTrendSelection(){
     const rect=svg.getBoundingClientRect();if(!rect.width)return;
     const xx=(clientX-rect.left)*trendState.W/rect.width;
     const closest=trendState.observed.reduce((best,p)=>Math.abs(trendState.x(p.index)-xx)<Math.abs(trendState.x(best.index)-xx)?p:best);
-    updateTrendSelection(closest.month);
+    if(closest.month!==selectedTrendMonth)updateTrendSelection(closest.month);
   };
   target.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;pointer=e.pointerId;startX=e.clientX;startY=e.clientY;horizontal=false;});
   target.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const dx=Math.abs(e.clientX-startX),dy=Math.abs(e.clientY-startY);if(!horizontal&&dx>7&&dx>dy){horizontal=true;target.setPointerCapture?.(pointer);}if(horizontal)pick(e.clientX);});
@@ -203,7 +210,7 @@ function installTrendSelection(){
     const base=baseSetting||first?.[1];
     const baselineMonth=baseSetting?baseSetting.date.slice(0,7):first?.[0];
     const baseLabel=baseSetting?baseSetting.date:(first?.[1]?.date||'');
-    const usable=current&&(data.assets.length>0||current.recorded===true)&&base&&baselineMonth&&(baseSetting?baseSetting.date<today():baselineMonth<currentMonth);
+    const usable=current&&(data.assets.length>0||current.recorded===true)&&base&&baselineMonth&&(baseSetting?(current.manual?baseSetting.date.slice(0,7)<=currentMonth:baseSetting.date<current.date):baselineMonth<currentMonth);
     for(const node of [amount,rate]){node.classList.toggle('gain',false);node.classList.toggle('loss',false);}
     if(!usable){
       amount.textContent='比較データなし';rate.textContent='';
@@ -325,7 +332,7 @@ function installTrendSelection(){
   }
   function notify(msg){const t=$('toast');t.textContent=msg;t.hidden=false;setTimeout(()=>{if(t.textContent===msg)t.hidden=true;},3200);}
   function commit(before,msg,shouldRecord=true){
-    try{if(shouldRecord)recordSnapshot();validate(copy(data));}catch(err){data=before;syncTypes();renderAssets();notify('保存できません：'+err.message);return false;}
+    try{if(shouldRecord)recordSnapshot(before);validate(copy(data));}catch(err){data=before;syncTypes();renderAssets();notify('保存できません：'+err.message);return false;}
     syncTypes();
     if(!save()){data=before;syncTypes();renderAssets();notify('保存できませんでした。保存設定を確認してください。');return false;}
     renderAssets();notify(msg);return true;
@@ -765,8 +772,10 @@ function installQuick(){
       const incoming=validate(JSON.parse(await file.text()));
       if(!confirm(`現在の資産 ${data.assets.length} 件・種類設定・種類別の過去月記録を、バックアップ内の資産 ${incoming.assets.length} 件と設定にすべて置き換えますか？\n現在のデータは先にバックアップしてください。`))return;
       const before=copy(data);data=incoming;syncTypes();
-      if(data.assets.length&&(data.snapshots.length===0||data.assets.some(a=>!a.monthly.length)))recordSnapshot();
-      commit(before,'資産を復元しました。',false);
+      if(commit(before,'資産を復元しました。',false)){
+        if(!$('assets-quick-modal').hidden)closeQuick();
+        if(!$('assets-modal').hidden)closeForm();
+      }
     }catch(err){alert('資産を復元できませんでした。\n'+err.message);}
   });
   $('assets-modal').addEventListener('click',e=>{if(e.target===$('assets-modal'))closeForm();});
@@ -933,6 +942,21 @@ function installHistoricalCSV(){
       if(!name||name.length>40||next.types.length>=100)throw Error('種類名または登録上限を確認してください。');
       next.types.push(name);newTypes.add(name);return name;
     }
+    function resolveMappedDestination(dest){
+      if(dest.startsWith('new:'))return 'type:'+resolveType(dest.slice(4));
+      if(dest.startsWith('type:')&&!next.types.includes(dest.slice(5)))throw Error('種類設定が変更されています。CSVを選び直してください。');
+      if(dest.startsWith('asset:')&&!next.assets.some(a=>a.id===dest.slice(6)))throw Error('資産設定が変更されています。CSVを選び直してください。');
+      if(dest!=='total'&&!dest.startsWith('type:')&&!dest.startsWith('asset:'))throw Error('登録先を確認してください。');
+      return dest;
+    }
+    // Resolve only columns containing eligible values, preserving blank-column semantics.
+    const resolvedColumns=new Map(),resolvedOwners=new Map();
+    function resolveWide(entry){
+      if(resolvedColumns.has(entry.i))return resolvedColumns.get(entry.i);
+      const dest=resolveMappedDestination(entry.d);
+      if(resolvedOwners.has(dest)&&resolvedOwners.get(dest)!==entry.i)throw Error('複数の列が同じ登録先です。列の指定を確認してください。');
+      resolvedColumns.set(entry.i,dest);resolvedOwners.set(dest,entry.i);return dest;
+    }
     function resolveLong(name){
       if(!name)throw Error('種類・資産名が空欄です。');
       if(isTotal(name))return 'total';
@@ -954,10 +978,7 @@ function installHistoricalCSV(){
         for(const entry of entries){
           // Skip empty amount cells without creating categories or inventing zero balances.
           if(!norm(row[entry.i])){blank++;continue;}
-          let dest=long?resolveLong(norm(row[li])):entry.d;
-          if(dest.startsWith('new:'))dest='type:'+resolveType(dest.slice(4));
-          if(dest.startsWith('type:')&&!next.types.includes(dest.slice(5)))throw Error('種類設定が変更されています。CSVを選び直してください。');
-          if(dest.startsWith('asset:')&&!next.assets.some(a=>a.id===dest.slice(6)))throw Error('資産設定が変更されています。CSVを選び直してください。');
+          const dest=long?resolveLong(norm(row[li])):resolveWide(entry);
           if(rowDestinations.has(dest))throw Error('複数の列が同じ登録先です。列の指定を確認してください。');
           rowDestinations.add(dest);
           const amount=parseAmount(row[entry.i],dest.startsWith('asset:'));
