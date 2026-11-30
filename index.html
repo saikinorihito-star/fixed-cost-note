@@ -141,7 +141,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.9.1 ・ 安定性改善</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.10 ・ 過去資産CSV取込</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -183,6 +183,30 @@
         </div>
         <p class="help">月内の最新記録を表示。記録のない月は補完せず、前月比・前年比は総資産の増減として計算します。</p>
       </section>
+      <div class="section-head"><h2>過去の資産データをCSVで取込</h2></div>
+      <div class="card">
+        <p class="help">他のアプリから出力したCSVを読み込み、過去の総資産・種類別・個別資産の月次記録を一括登録できます。現在の残高・固定費は変更しません。</p>
+        <div class="field" style="margin-top:12px"><label for="history-csv-file">過去データのCSVファイル</label><input class="input" type="file" id="history-csv-file" accept=".csv,text/csv"></div>
+        <p class="help" id="history-csv-filename"></p>
+        <div id="history-csv-panel" hidden style="margin-top:12px">
+          <div class="field"><label for="history-csv-mode">CSVの形式</label><select class="input" id="history-csv-mode"><option value="wide">横形式（日付・総資産・預金・株式など）</option><option value="long">縦形式（日付・種類または資産名・金額）</option></select></div>
+          <div class="field" style="margin-top:10px"><label for="history-csv-date">日付・年月の列</label><select class="input" id="history-csv-date"></select></div>
+          <div id="history-csv-wide" style="margin-top:12px"><p class="help">金額の列ごとに登録先を選択してください。不要な列は「読み込まない」にします。</p><div id="history-csv-mappings" class="asset-type-grid" style="margin-top:8px"></div></div>
+          <div id="history-csv-long" hidden class="asset-type-grid" style="margin-top:12px">
+            <div class="field"><label for="history-csv-label">種類・資産名の列</label><select class="input" id="history-csv-label"></select></div>
+            <div class="field"><label for="history-csv-amount">金額の列（円）</label><select class="input" id="history-csv-amount"></select></div>
+            <div class="field"><label for="history-csv-target">登録先</label><select class="input" id="history-csv-target"><option value="type">種類別の過去記録</option><option value="asset">既存の個別資産の過去記録</option></select></div>
+          </div>
+          <div style="display:grid;gap:12px;margin:16px 0">
+            <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="history-csv-create"> 未登録の資産種類を新しく作る</label>
+            <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="history-csv-overwrite"> 同じ月・同じ登録先の既存記録を上書きする</label>
+          </div>
+          <p class="help">過去月のみ取込。日別データは月内の最新日を採用し、年月のみのデータは月末記録として優先します。総資産は総資産列・行から登録し、種類別の合計を自動推計しません。未記録・空欄の金額は0円とみなしません。</p>
+          <div class="button-row" style="margin-top:12px"><button type="button" class="btn soft" id="history-csv-check">取込内容を確認</button><button type="button" class="btn soft" data-backup-action="export" disabled>事前バックアップ保存</button><button type="button" class="btn primary" id="history-csv-apply" disabled>過去データを登録</button></div>
+          <div id="history-csv-preview" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-size:13px;margin-top:12px;color:#355b7c"></div>
+        </div>
+        <p class="help" style="margin-top:12px">UTF-8・Shift_JIS、カンマ区切り、日付は西暦、金額は円。最大8MB・20,000データ行。各アプリの独自形式は列の指定が必要です。</p>
+      </div>
       <div class="section-head"><h2>過去の月末資産額を登録</h2></div>
       <div class="card">
         <form id="assets-month-form" class="asset-input-inline">
@@ -393,6 +417,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=191" defer></script>
+  <script src="assets.js?v=110" defer></script>
 </body>
 </html>
