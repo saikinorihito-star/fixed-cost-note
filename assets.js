@@ -636,30 +636,33 @@ function installQuick(){
     const a=id?data.assets.find(a=>a.id===id):null;
     $('assets-modal-title').textContent=a?'資産を編集':'資産を登録';
     $('assets-edit-id').value=a?a.id:'';
-    $('assets-name').value=a?a.name:'';
     $('assets-type').innerHTML=TYPES.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
     $('assets-type').value=a?a.type:TYPES[0];
     $('assets-amount').value=a?a.amount:'';
     $('assets-date').value=a&&!quick&&a.date<=today()?a.date:today();
     $('assets-date').max=today();$('assets-date').min=a&&a.date<=today()?a.date:'';
     $('assets-note').value=a?a.note:'';
-    $('assets-modal').hidden=false;document.body.style.overflow='hidden';(quick?$('assets-amount'):$('assets-name')).focus();
+    $('assets-modal').hidden=false;document.body.style.overflow='hidden';(a||quick?$('assets-amount'):$('assets-type')).focus();
   }
   function closeForm(){$('assets-modal').hidden=true;document.body.style.overflow='';}
   $('assets-form').addEventListener('submit',e=>{
     e.preventDefault();
-    const id=$('assets-edit-id').value,name=$('assets-name').value.trim(),type=$('assets-type').value,
+    const id=$('assets-edit-id').value,type=$('assets-type').value,
       amount=Number($('assets-amount').value),date=$('assets-date').value,note=$('assets-note').value.trim();
-    if(!name||name.length>120||!TYPES.includes(type)||String($('assets-amount').value).trim()===''||!validMoney(amount)||!isDate(date)||date>today()||note.length>600){notify('入力内容を確認してください。');return;}
+    if(!TYPES.includes(type)||String($('assets-amount').value).trim()===''||!validMoney(amount)||!isDate(date)||date>today()||note.length>600){notify('入力内容を確認してください。');return;}
     const before=copy(data);
     if(id){
       const a=data.assets.find(x=>x.id===id);if(!a){notify('資産が見つかりません。');return;}
       if(date>today()||(a.date<=today()&&date<a.date)){notify('前回評価日から本日までの日付を選択してください。');return;}
+      // Keep existing custom names; automatically derived names follow their category.
+      const name=a.name===a.type?type:a.name;
+      if(type!==a.type&&name===type&&data.assets.some(x=>x.id!==id&&x.type===type&&x.name===name)){notify('同じ種類の資産が登録済みです。既存の資産を更新してください。');return;}
       if(a.amount!==amount){a.history.push({date,from:a.amount,to:amount});if(a.history.length>200)a.history=a.history.slice(-200);}
       Object.assign(a,{name,type,amount,date,note});
     }else{
       if(data.assets.length>=1000){notify('登録件数の上限に達しました。');return;}
-      data.assets.push({id:uid(),name,type,amount,date,note,costBasis:null,history:[],monthly:[]});
+      if(data.assets.some(x=>x.type===type)){notify('この種類は登録済みです。資産入力画面から残高を更新してください。');return;}
+      data.assets.push({id:uid(),name:type,type,amount,date,note,costBasis:null,history:[],monthly:[]});
     }
     if(commit(before,'資産を保存しました。'))closeForm();
   });
@@ -679,7 +682,7 @@ function installQuick(){
       const before=copy(data);
       data.types=data.types.map(t=>t===old?name:t);
       data.investmentTypes=data.investmentTypes.map(t=>t===old?name:t);
-      data.assets.forEach(a=>{if(a.type===old)a.type=name;});
+      data.assets.forEach(a=>{if(a.type===old){if(a.name===old)a.name=name;a.type=name;}});
       data.typeMonthly.forEach(p=>{if(p.type===old)p.type=name;});
       (data.typeAuto||[]).forEach(p=>{if(p.type===old)p.type=name;});
       if(selectedType===old)selectedType=name;
