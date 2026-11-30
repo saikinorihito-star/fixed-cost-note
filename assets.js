@@ -44,8 +44,8 @@
    const date=today(),total=totalAssets();
    if(!Array.isArray(data.snapshots))data.snapshots=[];
    const found=data.snapshots.find(s=>s.date===date);
-   if(found)found.total=total;
-   else data.snapshots.push({date,total});
+   if(found){found.total=total;found.recorded=true;}
+   else data.snapshots.push({date,total,recorded:true});
    data.snapshots.sort((a,b)=>a.date.localeCompare(b.date));
    if(data.snapshots.length>1800)data.snapshots=data.snapshots.slice(-1800);
  }
@@ -55,7 +55,7 @@
  }
  const monthlyPoints=()=>{
    const current=today().slice(0,7);
-   const map=new Map((data.snapshots||[]).filter(x=>x.date<=today()&&(data.assets.length>0||x.date.slice(0,7)!==current||x.total!==0)).map(p=>[p.date.slice(0,7),p]));
+   const map=new Map((data.snapshots||[]).filter(x=>x.date<=today()&&(data.assets.length>0||x.date.slice(0,7)!==current||x.total!==0||x.recorded===true)).map(p=>[p.date.slice(0,7),p]));
    // Explicitly supplied historic month-end totals override any automatic point for that month.
    for(const p of data.monthlyManual||[])if(p.month<=today().slice(0,7))map.set(p.month,{date:monthlyDate(p.month),total:p.total,manual:true});
    return map;
@@ -94,7 +94,7 @@ function recordedView(month,live=false){
   for(const p of data.typeAuto||[])if(p.month===month)sums.set(p.type,p.amount);
   for(const p of data.typeMonthly||[])if(p.month===month)sums.set(p.type,p.amount);
   // Current categories may be used only if a total was actually captured on the same date and agrees.
-  if(month===now&&snapshot&&!snapshot.manual&&data.assets.length&&snapshot.total===totalAssets()){
+  if(month===now&&snapshot&&!snapshot.manual&&data.assets.length&&snapshot.date===today()&&snapshot.total===totalAssets()&&!sums.size){
     sums.clear();for(const a of data.assets)sums.set(a.type,(sums.get(a.type)||0)+a.amount);
   }
   return {month,date:snapshot?.manual?month+' 月末（登録値）':snapshot?.date||month,total:snapshot?.total??null,groups:[...sums].map(([type,amount])=>({type,amount,color:typeColor(type)})).sort((a,b)=>b.amount-a.amount),live:false};
@@ -203,7 +203,7 @@ function installTrendSelection(){
     const base=baseSetting||first?.[1];
     const baselineMonth=baseSetting?baseSetting.date.slice(0,7):first?.[0];
     const baseLabel=baseSetting?baseSetting.date:(first?.[1]?.date||'');
-    const usable=data.assets.length>0&&current&&base&&baselineMonth&&(baseSetting?baseSetting.date<today():baselineMonth<currentMonth);
+    const usable=current&&(data.assets.length>0||current.recorded===true)&&base&&baselineMonth&&(baseSetting?baseSetting.date<today():baselineMonth<currentMonth);
     for(const node of [amount,rate]){node.classList.toggle('gain',false);node.classList.toggle('loss',false);}
     if(!usable){
       amount.textContent='比較データなし';rate.textContent='';
@@ -258,7 +258,7 @@ function installTrendSelection(){
     if(!Array.isArray(snapshots)||snapshots.length>1800)throw Error('資産推移の記録形式が不正です。');
     const dates=new Set();
     for(const entry of snapshots){
-      if(!entry||!isDate(entry.date)||!validTotal(entry.total)||dates.has(entry.date))throw Error('資産推移の記録に不正な値があります。');
+      if(!entry||!isDate(entry.date)||!validTotal(entry.total)||(entry.recorded!==undefined&&typeof entry.recorded!=='boolean')||dates.has(entry.date))throw Error('資産推移の記録に不正な値があります。');
       dates.add(entry.date);
     }
     const monthlyManual=obj.monthlyManual===undefined?[]:obj.monthlyManual;
@@ -448,6 +448,12 @@ function installTrendSelection(){
       if(oldMap.has(key))throw Error('既存資産に同じ名前・種類の重複があります。CSVの取込前に整理してください。');
       oldMap.set(key,a);
     }
+    const occupied=new Set(data.assets.map(a=>a.type));
+    for(const r of rows){
+      if(oldMap.has(r.key))continue;
+      if(occupied.has(r.type))throw Error('「'+r.type+'」は登録済みの種類です。既存資産と同じ名前・種類のCSVを使用してください。');
+      occupied.add(r.type);
+    }
     if(data.assets.length+rows.filter(x=>!oldMap.has(x.key)).length>1000)
       throw Error('登録できる資産は1000件までです。');
     for(const r of rows){const a=oldMap.get(r.key);if(a&&a.date<=today()&&r.date<a.date)throw Error('「'+a.name+'」のCSV評価日が現在の評価日より古いため、取込を中止しました。');}
@@ -558,7 +564,8 @@ function changeAssetPage(page){
 }
   function renderAssets(){
     const items=data.assets;
-    $('assets-total').textContent=items.length?money(items.reduce((sum,a)=>sum+a.amount,0)):'未登録';
+    const currentPoint=monthlyPoints().get(today().slice(0,7));
+    $('assets-total').textContent=items.length?money(items.reduce((sum,a)=>sum+a.amount,0)):currentPoint?.recorded===true&&currentPoint.total===0?money(0):'未登録';
     $('assets-count').textContent=items.length+'件';
     compareRender();renderChart();renderHistorical();renderIndividualTrend();renderTypeSettings();renderSimpleDashboard();
     const sorted=[...items].sort((a,b)=>TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||a.name.localeCompare(b.name,'ja'));
@@ -656,7 +663,7 @@ function installQuick(){
       if(date>today()||(a.date<=today()&&date<a.date)){notify('前回評価日から本日までの日付を選択してください。');return;}
       // Keep existing custom names; automatically derived names follow their category.
       const name=a.name===a.type?type:a.name;
-      if(type!==a.type&&name===type&&data.assets.some(x=>x.id!==id&&x.type===type&&x.name===name)){notify('同じ種類の資産が登録済みです。既存の資産を更新してください。');return;}
+      if(type!==a.type&&data.assets.some(x=>x.id!==id&&x.type===type)){notify('同じ種類の資産が登録済みです。既存の資産を更新してください。');return;}
       if(a.amount!==amount){a.history.push({date,from:a.amount,to:amount});if(a.history.length>200)a.history=a.history.slice(-200);}
       Object.assign(a,{name,type,amount,date,note});
     }else{
@@ -838,7 +845,7 @@ function installHistoricalCSV(){
   const mode=$('history-csv-mode'),dateSel=$('history-csv-date'),labelSel=$('history-csv-label'),amountSel=$('history-csv-amount'),longTarget=$('history-csv-target'),overwrite=$('history-csv-overwrite'),create=$('history-csv-create');
   let rows=[],headers=[],pending=null,reading=false;
   const norm=v=>String(v??'').normalize('NFKC').trim();
-  const totalNames=new Set(['総資産','総資産額','資産総額','資産合計','合計','合計額','総額','合計残高','資産残高合計','total','totalassets','totalasset','totalbalance','assets total']);
+  const totalNames=new Set(['総資産','総資産額','資産総額','資産合計','合計','合計額','総額','合計残高','資産残高合計','total','totalassets','totalasset','totalbalance','assetstotal']);
   const canonical=v=>norm(v).toLowerCase().replace(/\s+/g,'').replace(/(?:\(円\)|\[円\]|円|jpy)$/i,'');
   const isTotal=v=>totalNames.has(canonical(v));
   const dateNames=new Set(['日付','年月','年月日','対象月','月','記録日','基準日','評価日','集計日','date','month','datetime','timestamp']);
@@ -943,6 +950,7 @@ function installHistoricalCSV(){
         if(dt.month>current||(dt.month===current&&!initialize)){skippedDate++;continue;}
         if(dt.month===current&&(dt.order===32||dt.month+'-'+String(dt.order).padStart(2,'0')>today()))throw Error('現在の資産を登録するには、本日以前の正確な日付が必要です。');
         const entries=long?[{i:ai,d:null}]:mappings;
+        const rowDestinations=new Set();
         for(const entry of entries){
           // Skip empty amount cells without creating categories or inventing zero balances.
           if(!norm(row[entry.i])){blank++;continue;}
@@ -950,6 +958,8 @@ function installHistoricalCSV(){
           if(dest.startsWith('new:'))dest='type:'+resolveType(dest.slice(4));
           if(dest.startsWith('type:')&&!next.types.includes(dest.slice(5)))throw Error('種類設定が変更されています。CSVを選び直してください。');
           if(dest.startsWith('asset:')&&!next.assets.some(a=>a.id===dest.slice(6)))throw Error('資産設定が変更されています。CSVを選び直してください。');
+          if(rowDestinations.has(dest))throw Error('複数の列が同じ登録先です。列の指定を確認してください。');
+          rowDestinations.add(dest);
           const amount=parseAmount(row[entry.i],dest.startsWith('asset:'));
           const key=JSON.stringify([dest,dt.month]),dayKey=JSON.stringify([dest,dt.month,dt.order]);
           if(seen.has(dayKey)){
@@ -974,9 +984,9 @@ function installHistoricalCSV(){
       for(const p of components){const type=p.dest.slice(5);next.assets.push({id:uid(),name:type,type,amount:p.amount,date:initialDate,note:'CSVから初期登録',costBasis:null,history:[],monthly:[{month:current,amount:p.amount,source:'auto'}]});changes.push({description:'現在の資産：'+type,month:current,amount:p.amount});}
       initialCount=components.length;
       // No registered assets existed: zero-only current-month points are uninitialized, not balances.
-      next.snapshots=next.snapshots.filter(x=>x.date!==initialDate&&!(x.date.slice(0,7)===current&&x.total===0));
+      next.snapshots=next.snapshots.filter(x=>x.date!==initialDate&&!(x.date.slice(0,7)===current&&x.total===0&&x.recorded!==true));
       if(next.snapshots.some(x=>x.date>initialDate&&x.date.slice(0,7)===current))throw Error('CSVより新しい当月記録があるため、初期登録できません。');
-      next.snapshots.push({date:initialDate,total:initialTotal});
+      next.snapshots.push({date:initialDate,total:initialTotal,recorded:true});
       next.typeAuto=(next.typeAuto||[]).filter(p=>p.month!==current);
       for(const p of components)next.typeAuto.push({type:p.dest.slice(5),month:current,amount:p.amount});
       changes.push({description:'現在の総資産',month:current,amount:initialTotal});
