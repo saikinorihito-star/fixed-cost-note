@@ -110,6 +110,90 @@
 
 
     @media (max-width:390px){.asset-total{font-size:30px}}
+
+    /* Asset-only, compact dark navigation. Fixed-cost screens keep the existing theme. */
+    .asset-bottom-nav{display:none}
+    body.assets-mode{color-scheme:dark;background:#101016;color:#f4f4fa;padding-bottom:calc(94px + env(safe-area-inset-bottom));}
+    body.assets-mode .top,body.assets-mode .mode-tabs{display:none}
+    body.assets-mode .main{margin:0 auto;padding:0 16px}
+    body.assets-mode .asset-bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;background:#191a25;border-top:1px solid #30313f;padding-bottom:env(safe-area-inset-bottom);z-index:20;justify-content:center}
+    .asset-nav-wrap{max-width:760px;width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+    .asset-nav{color:#969aab;border:0;border-top:3px solid transparent;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;padding:9px 2px 11px;gap:4px;font-size:10px;line-height:1.25;min-height:66px}
+    .asset-nav svg{width:25px;height:25px}
+    .asset-nav.active{color:#929bff;border-top-color:#929bff}
+    .asset-add-circle{display:grid;place-items:center;border-radius:50%;background:#8b95ff;color:#141526;width:42px;height:42px;font-size:31px;line-height:1;font-weight:500}
+    .asset-nav-add{padding-top:4px;padding-bottom:5px}
+    .simple-page-header{padding:calc(12px + env(safe-area-inset-top)) 0 20px;text-align:center}
+    .simple-page-header h1{font-size:21px;font-weight:750;margin:0;line-height:1.5}
+    .simple-page-description{font-size:13px;color:#a5aabd;text-align:center;margin:0 0 18px}
+    body.assets-mode .card,body.assets-mode .item,body.assets-mode .modal{background:#1b1c27;border-color:#313241;color:#f4f4fa;box-shadow:none}
+    body.assets-mode .modal-overlay{background:#090910d9}
+    body.assets-mode .input{background:#242532;border-color:#444656;color:#fff;min-width:0;max-width:100%}
+    body.assets-mode input[type=month],body.assets-mode input[type=date]{min-width:0;width:100%;max-width:100%}
+    body.assets-mode .field>label,body.assets-mode .muted,body.assets-mode .item-meta,body.assets-mode .help,body.assets-mode .privacy,body.assets-mode .asset-description,body.assets-mode .asset-type-month-help,body.assets-mode .mini-note,body.assets-mode .settings-line small{color:#a7aabc}
+    body.assets-mode .btn.primary{background:#8b95ff;color:#10121d}
+    body.assets-mode .btn.soft,body.assets-mode .btn.ghost,body.assets-mode .btn.outline{background:#292b3e;color:#b8bfff;border-color:#44465b}
+    body.assets-mode .btn.danger{background:#43232e;color:#ff9ca9}
+    body.assets-mode .tag{background:#292b45;color:#b5baff}
+    body.assets-mode .empty{color:#a0a5b7}
+    body.assets-mode .asset-home-overview{margin-bottom:12px}
+    body.assets-mode .asset-home-hero{background:transparent;border:0;box-shadow:none;padding:0 3px 9px}
+    body.assets-mode .asset-home-hero-top{margin-bottom:4px}
+    body.assets-mode .asset-home-eyebrow,body.assets-mode .asset-home-subtitle{display:none}
+    body.assets-mode .asset-home-count{margin-left:auto;color:#9ba0b2}
+    body.assets-mode .asset-home-label{color:#a2a6b7;font-weight:500}
+    body.assets-mode .asset-home-total{font-size:clamp(32px,9.5vw,56px);letter-spacing:-.045em;margin:5px 0 6px}
+    body.assets-mode .asset-lifetime{margin-top:5px;border:0;padding-top:3px}
+    body.assets-mode .asset-lifetime-label{color:#999eb0;font-size:10px;margin:0}
+    body.assets-mode .asset-lifetime-values{gap:7px}
+    body.assets-mode .asset-lifetime-amount{padding:3px 0;background:none;font-size:14px}
+    body.assets-mode .asset-lifetime-rate{font-size:13px}
+    body.assets-mode .asset-lifetime-detail{font-size:10px;color:#969aad;margin:3px 0 0}
+    body.assets-mode .asset-home-overview .assets-compare-grid{gap:8px;margin-top:3px}
+    body.assets-mode .asset-home-overview .assets-compare{border-radius:14px;background:#1b1c27;border:1px solid #343644;padding:9px 10px;box-shadow:none}
+    body.assets-mode .asset-home-compare-label{color:#a5aabb;font-size:11px}
+    body.assets-mode .asset-home-overview .assets-compare-amount{font-size:clamp(13px,4.1vw,23px);margin:2px 0 2px}
+    body.assets-mode .assets-compare-amount.positive,.simple-trend-caption .gain{color:#58dfa5}
+    body.assets-mode .assets-compare-amount.negative,.simple-trend-caption .loss{color:#ff747f}
+    body.assets-mode .assets-compare .help{font-size:10px}
+    .simple-home-card{padding:16px;border-radius:21px;margin-bottom:12px}
+    .simple-card-heading{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+    .simple-card-heading h2{font-size:17px;font-weight:700;margin:0}
+    .simple-arrow-button{margin-left:auto;border:0;border-radius:11px;background:#292b41;color:#929bff;font-size:24px;line-height:1;width:36px;height:36px}
+    .simple-trend-caption{color:#a3a8bb;font-size:11px}
+    .simple-stack{display:flex;height:11px;overflow:hidden;border-radius:6px;gap:2px;margin:7px 0 12px}
+    .simple-stack span{min-width:0}
+    .simple-composition-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto 43px;align-items:center;gap:8px;font-size:13px;margin:8px 0;font-variant-numeric:tabular-nums}
+    .simple-color{width:8px;height:8px;border-radius:2px}
+    .simple-composition-name{overflow-wrap:anywhere}
+    .simple-composition-row strong{font-weight:650;white-space:nowrap}
+    .simple-percent{text-align:right;color:#9da1b2;font-size:11px}
+    body.assets-mode .simple-input-item{padding:12px 14px;border-radius:18px}
+    .simple-input-main{border:0;color:inherit;background:none;display:flex;align-items:center;text-align:left;width:100%;justify-content:space-between;gap:8px;padding:12px 0}
+    .simple-input-main strong,.simple-input-main small,.simple-input-main b{display:block;overflow-wrap:anywhere}
+    .simple-input-main strong{font-size:17px}.simple-input-main small{font-size:11px;color:#a7aabc;margin:4px 0}.simple-input-main b{font-size:16px}
+    .simple-chevron{font-size:27px;color:#939cff;background:#2a2c41;border-radius:10px;width:35px;height:35px;text-align:center;flex-shrink:0}
+    .simple-item-details summary{font-size:11px;color:#a7aabc;cursor:pointer}
+    .simple-item-details .item-actions{margin-top:12px}
+    .simple-settings-group,.simple-settings-link{display:block;width:100%;background:#1b1c27;color:#f4f4fa;border:1px solid #313241;border-radius:14px;margin:0 0 10px}
+    .simple-settings-group>summary,.simple-settings-link{padding:17px 14px;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+    .simple-settings-group>summary{display:flex;justify-content:space-between;align-items:center;list-style:none}
+    .simple-settings-group>summary::-webkit-details-marker{display:none}
+    .simple-settings-group>summary span,.simple-settings-link span{color:#929bff;float:right;font-size:20px;line-height:1}
+    .simple-settings-group[open]>summary span{transform:rotate(90deg)}
+    .simple-settings-content{padding:0 12px 10px}
+    .simple-settings-content .section-head:first-child{margin-top:0}
+    body.assets-mode .simple-settings-content .card{background:#21222e}
+    body.assets-mode .asset-manual-line,body.assets-mode .asset-type-row,body.assets-mode .asset-history-entry{border-color:#393b4a}
+    body.assets-mode .asset-baseline-details summary{color:#b6bcff}
+    body.assets-mode #history-csv-preview{color:#c1c8ff!important}
+    body.assets-mode #assets-chart svg line,body.assets-mode #assets-individual-chart svg line,body.assets-mode #assets-type-chart svg line{stroke:#363847}
+    body.assets-mode #assets-chart svg text,body.assets-mode #assets-individual-chart svg text,body.assets-mode #assets-type-chart svg text{fill:#aab0c3}
+    body.assets-mode #assets-chart svg path,body.assets-mode #assets-individual-chart svg path,body.assets-mode #assets-type-chart svg path{stroke:#8994ff}
+    body.assets-mode #assets-chart svg circle,body.assets-mode #assets-individual-chart svg circle,body.assets-mode #assets-type-chart svg circle{fill:#8994ff}
+    body.assets-mode .asset-home-chart-card .assets-chart-range{max-width:49%}
+    @media(max-width:360px){body.assets-mode .main{padding:0 10px}.simple-home-card{padding:12px}.simple-composition-row{font-size:12px;gap:5px;grid-template-columns:7px minmax(0,1fr) auto 38px}.asset-nav{font-size:9px}}
+    
   </style>
 </head>
 <body class="assets-mode">
@@ -142,11 +226,15 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.12 ・ 全期間の資産増減</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.13 ・ シンプル画面</p></div>
     </section>
   
     <section id="assets-screen" hidden>
-      <div class="asset-home-overview" aria-label="資産ダッシュボード">
+      <header class="simple-page-header"><h1 id="asset-page-title">ホーム</h1></header>
+            <div id="assets-warning" class="alert" hidden role="alert">資産データの読み込み・保存に失敗しています。既存データを上書きせずバックアップを確認してください。</div>
+
+      <section data-asset-page="home">
+              <div class="asset-home-overview" aria-label="資産ダッシュボード">
         <div class="asset-home-hero">
           <div class="asset-home-hero-top">
             <span class="asset-home-eyebrow">TOTAL ASSETS</span>
@@ -174,8 +262,18 @@
           </div>
         </div>
       </div>
-      <div id="assets-warning" class="alert" hidden role="alert">資産データの読み込み・保存に失敗しています。既存データを上書きせずバックアップを確認してください。</div>
-      <section class="card asset-home-chart-card" aria-labelledby="asset-home-chart-heading">
+
+        <div class="card simple-home-card">
+          <div class="simple-card-heading"><h2>推移</h2><span class="simple-trend-caption">過去12か月 <b id="assets-home-trend-change"></b></span><button type="button" class="simple-arrow-button" data-asset-link="trend" aria-label="資産推移を開く">›</button></div>
+          <div id="assets-home-trend"></div>
+        </div>
+        <div class="card simple-home-card">
+          <div class="simple-card-heading"><h2>構成</h2><button type="button" class="simple-arrow-button" data-asset-link="portfolio" aria-label="ポートフォリオを開く">›</button></div>
+          <div id="assets-home-composition"></div>
+        </div>
+      </section>
+      <section data-asset-page="trend" hidden>
+              <section class="card asset-home-chart-card" aria-labelledby="asset-home-chart-heading">
         <div class="asset-home-chart-heading">
           <div><span class="asset-home-section-kicker">ASSET TREND</span><h2 id="asset-home-chart-heading">資産総額の推移</h2></div>
           <select id="assets-chart-range" class="input assets-chart-range" aria-label="グラフの表示期間">
@@ -189,7 +287,58 @@
         </div>
         <p class="help">月内の最新記録を表示。記録のない月は補完せず、前月比・前年比は総資産の増減として計算します。</p>
       </section>
-      <div class="section-head"><h2>過去の資産データをCSVで取込</h2></div>
+
+        <details class="simple-settings-group"><summary>種類別の推移・過去記録<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>種類別の過去の資産額</h2></div>
+      <div class="card">
+        <div class="field"><label for="assets-type-history-select">対象の種類</label><select id="assets-type-history-select" class="input"></select></div>
+        <div id="assets-type-chart" style="margin-top:12px"></div>
+        <p class="asset-type-month-help">種類ごとの過去月の評価額を登録できます。未記録の月は推測で補いません。ここで入力した種類別金額は、資産全体の過去総額には自動加算されません。</p>
+        <form id="assets-type-month-form" class="asset-input-inline">
+          <div class="field"><label for="assets-type-month">過去の対象月</label><input id="assets-type-month" class="input" type="month" required></div>
+          <div class="field"><label for="assets-type-month-amount">種類別の評価額（円）</label><input id="assets-type-month-amount" class="input" type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" required></div>
+          <button type="submit" class="btn soft">過去の種類別評価額を保存</button>
+        </form>
+        <div id="assets-type-month-list"></div>
+      </div>
+</div></details>
+        <details class="simple-settings-group"><summary>個別資産の推移・過去記録<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>資産ごとの評価額推移</h2></div>
+      <div class="card">
+        <select id="assets-individual-select" class="input asset-chart-choose" aria-label="推移を表示する資産を選択"></select>
+        <div id="assets-individual-chart"></div>
+        <p class="help">選んだ資産の評価額を月単位で表示します。過去の月を個別に入力したい場合は、下の「資産別の過去評価額」から登録できます。</p>
+        <form id="assets-individual-month-form" class="asset-input-inline">
+          <div class="field"><label for="assets-individual-month">資産別の対象月</label><input id="assets-individual-month" class="input" type="month" required></div>
+          <div class="field"><label for="assets-individual-amount">その月の評価額（円）</label><input id="assets-individual-amount" class="input" type="number" min="0" max="1000000000000" step="1" required inputmode="numeric"></div>
+          <button type="submit" class="btn soft">資産別の過去評価額を保存</button>
+        </form>
+        <div id="assets-individual-month-list"></div>
+      </div>
+</div></details>
+      </section>
+      <section data-asset-page="input" hidden>
+        <p class="simple-page-description">更新する資産を選択してください。</p>
+              <div class="section-head"><h2>資産一覧</h2><button type="button" class="btn primary" data-asset-action="new">＋ 資産を登録</button></div><div id="assets-list" class="asset-list"></div>
+
+        <details class="simple-settings-group"><summary>評価額の変更履歴<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>評価額の変更履歴</h2></div><div id="assets-history" class="card"></div>
+</div></details>
+      </section>
+      <section data-asset-page="portfolio" hidden>
+        <div class="card simple-home-card"><div class="simple-card-heading"><h2>資産の構成</h2></div><div id="assets-portfolio-donut"></div></div>
+        <details class="simple-settings-group"><summary>種類別の金額<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>種類別の内訳</h2></div><div id="assets-breakdown" class="card"></div>
+</div></details>
+      </section>
+      <section data-asset-page="settings" hidden>
+        <button type="button" class="simple-settings-link" data-mode-view="cost">固定費・サブスク管理 <span>›</span></button>
+        <details class="simple-settings-group"><summary>一括バックアップ・復元<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>一括バックアップ・復元</h2></div>
+      <div class="card">
+        <p class="asset-description">資産と固定費の全データを、ここからまとめて保存・復元できます。</p>
+        <div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div>
+        <input type="file" id="assets-import-file" accept=".json,application/json" hidden>
+        <input type="file" id="combined-backup-file" accept=".json,application/json" hidden>
+        <p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p>
+      </div>
+</div></details>
+        <details class="simple-settings-group"><summary>過去の資産データをCSVで取込<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>過去の資産データをCSVで取込</h2></div>
       <div class="card">
         <p class="help">他のアプリのCSVから過去の総資産・種類別・個別資産を登録します。資産が0件の場合は、当月の内訳から現在の資産も初期登録できます。固定費は変更しません。</p>
         <div class="field" style="margin-top:12px"><label for="history-csv-file">過去データのCSVファイル</label><input class="input" type="file" id="history-csv-file" accept=".csv,text/csv"></div>
@@ -214,7 +363,8 @@
         </div>
         <p class="help" style="margin-top:12px">UTF-8・Shift_JIS、カンマ区切り、日付は西暦、金額は円。最大8MB・20,000データ行。各アプリの独自形式は列の指定が必要です。</p>
       </div>
-      <div class="section-head"><h2>過去の月末資産額を登録</h2></div>
+</div></details>
+        <details class="simple-settings-group"><summary>過去の月末資産額・開始時点<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>過去の月末資産額を登録</h2></div>
       <div class="card">
         <form id="assets-month-form" class="asset-input-inline">
           <div class="field"><label for="assets-month">対象月 *</label><input class="input" id="assets-month" type="month" required></div>
@@ -235,8 +385,8 @@
         </details>
         <div id="assets-month-list"></div>
       </div>
-      <div class="section-head"><h2>資産一覧</h2><button type="button" class="btn primary" data-asset-action="new">＋ 資産を登録</button></div><div id="assets-list" class="asset-list"></div>
-      <div class="section-head"><h2>資産の種類を管理</h2></div>
+</div></details>
+        <details class="simple-settings-group"><summary>資産の種類を管理<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>資産の種類を管理</h2></div>
       <div class="card">
         <p class="help">「現金」「預金」などの種類を自由に追加・名前変更できます。登録済みの資産は引き継がれます。</p>
         <form id="assets-type-form" class="asset-type-grid">
@@ -245,50 +395,26 @@
         </form>
         <div id="assets-type-list" style="margin-top:14px"></div>
       </div>
-      <div class="section-head"><h2>種類別の過去の資産額</h2></div>
-      <div class="card">
-        <div class="field"><label for="assets-type-history-select">対象の種類</label><select id="assets-type-history-select" class="input"></select></div>
-        <div id="assets-type-chart" style="margin-top:12px"></div>
-        <p class="asset-type-month-help">種類ごとの過去月の評価額を登録できます。未記録の月は推測で補いません。ここで入力した種類別金額は、資産全体の過去総額には自動加算されません。</p>
-        <form id="assets-type-month-form" class="asset-input-inline">
-          <div class="field"><label for="assets-type-month">過去の対象月</label><input id="assets-type-month" class="input" type="month" required></div>
-          <div class="field"><label for="assets-type-month-amount">種類別の評価額（円）</label><input id="assets-type-month-amount" class="input" type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" required></div>
-          <button type="submit" class="btn soft">過去の種類別評価額を保存</button>
-        </form>
-        <div id="assets-type-month-list"></div>
-      </div>
-      <div class="section-head"><h2>資産ごとの評価額推移</h2></div>
-      <div class="card">
-        <select id="assets-individual-select" class="input asset-chart-choose" aria-label="推移を表示する資産を選択"></select>
-        <div id="assets-individual-chart"></div>
-        <p class="help">選んだ資産の評価額を月単位で表示します。過去の月を個別に入力したい場合は、下の「資産別の過去評価額」から登録できます。</p>
-        <form id="assets-individual-month-form" class="asset-input-inline">
-          <div class="field"><label for="assets-individual-month">資産別の対象月</label><input id="assets-individual-month" class="input" type="month" required></div>
-          <div class="field"><label for="assets-individual-amount">その月の評価額（円）</label><input id="assets-individual-amount" class="input" type="number" min="0" max="1000000000000" step="1" required inputmode="numeric"></div>
-          <button type="submit" class="btn soft">資産別の過去評価額を保存</button>
-        </form>
-        <div id="assets-individual-month-list"></div>
-      </div>
-      <div class="section-head"><h2>種類別の内訳</h2></div><div id="assets-breakdown" class="card"></div>
-      <div class="section-head"><h2>評価額の変更履歴</h2></div><div id="assets-history" class="card"></div>
-      <div class="section-head"><h2>一括バックアップ・復元</h2></div>
-      <div class="card">
-        <p class="asset-description">資産と固定費の全データを、ここからまとめて保存・復元できます。</p>
-        <div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div>
-        <input type="file" id="assets-import-file" accept=".json,application/json" hidden>
-        <input type="file" id="combined-backup-file" accept=".json,application/json" hidden>
-        <p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p>
-      </div>
-      <div class="section-head"><h2>Excel・CSVの入出力</h2></div>
+</div></details>
+        <details class="simple-settings-group"><summary>Excel・CSVの入出力<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>Excel・CSVの入出力</h2></div>
       <div class="card">
         <p class="asset-description">「資産一覧CSV」をExcelで編集できます。CSVを取り込むと、資産名と種類が一致したものは更新し、それ以外は追加します。既存の資産は削除しません。</p>
         <div class="asset-io"><button type="button" class="btn primary" data-asset-action="csv-export">⬇ 資産一覧CSV</button><button type="button" class="btn soft" data-asset-action="csv-import">⬆ CSVから登録</button></div>
         <input type="file" id="assets-csv-import-file" accept=".csv,text/csv" hidden>
         <p class="help">CSVには過去の変更履歴や月別記録を含めません。CSV取込前には、上のJSONバックアップも保存してください。Excel用のUTF-8（BOM付き）で出力します。</p>
       </div>
-      <p class="asset-description">銀行口座・証券口座とは連携しません。口座番号、パスワード、暗証番号を登録しないでください。</p>
+      <p class="asset-description">銀行口座・証券口座とは連携しません。口座番号、パスワード、暗証番号を登録しないでください。</p></div></details>
+        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.13</p>
+      </section>
     </section>
   </main>
+  <nav class="asset-bottom-nav" aria-label="資産管理メニュー"><div class="asset-nav-wrap">
+  <button type="button" class="asset-nav active" data-asset-nav="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/></svg><span>ホーム</span></button>
+  <button type="button" class="asset-nav" data-asset-nav="trend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 16v-4m5 4V7m5 9v-6"/></svg><span>資産推移</span></button>
+  <button type="button" class="asset-nav asset-nav-add" data-asset-nav="input" aria-label="資産入力"><span class="asset-add-circle">＋</span><span>入力</span></button>
+  <button type="button" class="asset-nav" data-asset-nav="portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 12h9"/></svg><span>構成</span></button>
+  <button type="button" class="asset-nav" data-asset-nav="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m10 3-.5 3-2 .9-2.6-1.7-2 3.4L5 11v2l-2.1 2.4 2 3.4 2.6-1.7 2 .9.5 3h4l.5-3 2-.9 2.6 1.7 2-3.4L19 13v-2l2.1-2.4-2-3.4-2.6 1.7-2-.9-.5-3Z"/></svg><span>設定</span></button>
+  </div></nav>
   <nav class="bottom-nav" aria-label="メインメニュー"><div class="nav-wrap"><button class="nav active" data-nav="home"><span class="ico">⌂</span>ホーム</button><button class="nav" data-nav="contracts"><span class="ico">▤</span>契約一覧</button><button class="nav" data-nav="analysis"><span class="ico">▥</span>分析</button><button class="nav" data-nav="settings"><span class="ico">⚙</span>設定</button></div></nav>
   <div id="edit-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="modal-title"><div class="modal"><div class="modal-head"><h2 id="modal-title">契約を登録</h2><button type="button" class="btn ghost small" data-action="close-modal" aria-label="閉じる">✕ 閉じる</button></div>
     <form id="contract-form"><input type="hidden" id="form-id"><div class="form-grid">
@@ -435,6 +561,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=112" defer></script>
+  <script src="assets.js?v=113" defer></script>
 </body>
 </html>
