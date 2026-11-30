@@ -226,6 +226,14 @@
     .quick-modal-actions button+button{border-left:1px solid #343544}
     @media(max-height:460px){.quick-modal h2{margin:10px 12px 8px;font-size:17px}.quick-modal-fields{padding-bottom:8px}.quick-last{margin:6px 0}.quick-modal-actions button{padding:10px;min-height:40px}}
 
+    body.assets-mode .history{background:#242532}
+    body.assets-mode .history-entry{color:#c2c6d5;border-color:#393b4a}
+    body.assets-mode .history-entry b{color:#f4f4fa}
+    body.assets-mode .bar-back{background:#303241}
+    body.assets-mode .quick-modal{min-width:0}
+    body.assets-mode .quick-modal-actions button:focus-visible{outline:2px solid #a2a6ff;outline-offset:-3px}
+    body.assets-mode .quick-modal input[type=date]{min-width:0}
+    body.assets-mode #assets-warning{color:#80510b}
   </style>
 </head>
 <body class="assets-mode">
@@ -258,7 +266,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.14 ・ 資産入力画面</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.14.1 ・ 安定性改善</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -436,7 +444,7 @@
         <p class="help">CSVには過去の変更履歴や月別記録を含めません。CSV取込前には、上のJSONバックアップも保存してください。Excel用のUTF-8（BOM付き）で出力します。</p>
       </div>
       <p class="asset-description">銀行口座・証券口座とは連携しません。口座番号、パスワード、暗証番号を登録しないでください。</p></div></details>
-        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.14</p>
+        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.14.1</p>
       </section>
     </section>
   </main>
@@ -609,6 +617,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=114" defer></script>
+  <script src="assets.js?v=1141" defer></script>
 </body>
 </html>
