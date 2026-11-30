@@ -66,6 +66,7 @@
    }
    show('assets-mom',plusMonths(current,-1),'前月');
    show('assets-yoy',plusMonths(current,-12),'前年同月');
+   renderLifetime();
  }
  function renderChart(){
    const monthsMap=monthlyPoints(),now=today().slice(0,7);
@@ -101,6 +102,52 @@
    $('assets-chart').innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="資産総額の月別推移。記録のない月は線をつなぎません。" style="width:100%;height:auto;display:block">${axes}<path d="${path}" fill="none" stroke="#1768b5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}${ticks}</svg>`;
  }
 
+  // The optional starting balance is separate from month-end records.
+  function renderLifetime(){
+    const amount=$('assets-lifetime-amount'),rate=$('assets-lifetime-rate'),detail=$('assets-lifetime-detail');
+    if(!amount||!rate||!detail)return;
+    const baseSetting=data.startBaseline||null;
+    const points=monthlyPoints();
+    const first=[...points.entries()].sort((a,b)=>a[0].localeCompare(b[0]))[0];
+    const currentMonth=today().slice(0,7),current=points.get(currentMonth);
+    const base=baseSetting||first?.[1];
+    const baselineMonth=baseSetting?baseSetting.date.slice(0,7):first?.[0];
+    const baseLabel=baseSetting?baseSetting.date:(first?.[1]?.date||'');
+    const usable=data.assets.length>0&&current&&base&&baselineMonth&&(baseSetting?baseSetting.date<today():baselineMonth<currentMonth);
+    for(const node of [amount,rate]){node.classList.toggle('gain',false);node.classList.toggle('loss',false);}
+    if(!usable){
+      amount.textContent='比較データなし';rate.textContent='';
+      detail.textContent=base?'開始時点：'+baseLabel+' ・ '+money(base.total)+'（比較記録が不足）':'開始時点の資産記録がありません';
+    }else{
+      const diff=current.total-base.total;
+      amount.textContent=signedMoney(diff);
+      rate.textContent=base.total===0?'増減率：算出不可':(diff>0?'+':'')+(100*diff/base.total).toFixed(1)+'%';
+      for(const node of [amount,rate]){node.classList.toggle('gain',diff>0);node.classList.toggle('loss',diff<0);}
+      detail.textContent='開始時点：'+baseLabel+' ・ '+money(base.total);
+    }
+    const label=$('assets-baseline-status');
+    if(label)label.textContent=baseSetting?'設定中：'+baseSetting.date+' ／ '+money(baseSetting.total):'未設定（最初の月次記録から自動計算）';
+  }
+  function installLifetime(){
+    const form=$('assets-baseline-form');if(!form)return;
+    const date=$('assets-baseline-date'),total=$('assets-baseline-total');
+    date.max=today();
+    const fill=()=>{date.value=data.startBaseline?.date||'';total.value=data.startBaseline?String(data.startBaseline.total):'';};
+    $('assets-baseline-details').addEventListener('toggle',()=>{if($('assets-baseline-details').open){date.max=today();fill();}});
+    form.addEventListener('submit',e=>{
+      e.preventDefault();
+      const value=Number(total.value);
+      if(!isDate(date.value)||date.value>=today()||!String(total.value).trim()||!validTotal(value)){notify('本日より前の日付と0円以上の開始時点の資産額を入力してください。');return;}
+      const before=copy(data);data.startBaseline={date:date.value,total:value};
+      if(commit(before,'開始時点を保存しました。',false))fill();
+    });
+    $('assets-baseline-clear').addEventListener('click',()=>{
+      if(!data.startBaseline)return;
+      if(!confirm('開始時点の手動設定を解除して、自動計算に戻しますか？'))return;
+      const before=copy(data);data.startBaseline=null;
+      if(commit(before,'開始時点の設定を解除しました。',false))fill();
+    });
+  }
   function validate(obj){
     if(!obj||obj.version!==1||!Array.isArray(obj.assets)||obj.assets.length>1000)throw Error('資産バックアップの形式が不正です。');
     const types=obj.types===undefined?[...DEFAULT_TYPES]:obj.types;
@@ -154,7 +201,9 @@
       if(pairs.has(key))throw Error('種類別の過去記録が重複しています。');
       pairs.add(key);
     }
-    return {version:1,assets:obj.assets,snapshots:[...snapshots].sort((a,b)=>a.date.localeCompare(b.date)),
+    const startBaseline=obj.startBaseline??null;
+    if(startBaseline!==null&&(!isDate(startBaseline.date)||!validTotal(startBaseline.total)))throw Error('開始時点の資産記録が不正です。');
+    return {version:1,startBaseline:startBaseline===null?null:{date:startBaseline.date,total:startBaseline.total},assets:obj.assets,snapshots:[...snapshots].sort((a,b)=>a.date.localeCompare(b.date)),
       monthlyManual:[...monthlyManual].sort((x,y)=>x.month.localeCompare(y.month)),
       types:[...types],investmentTypes:[...investmentTypes],
       typeMonthly:[...typeMonthly].sort((a,b)=>a.month.localeCompare(b.month)||a.type.localeCompare(b.type,'ja'))};
@@ -906,4 +955,5 @@ function installCombinedBackup(){
   changeMode('assets');
   installCombinedBackup();
   installHistoricalCSV();
+  installLifetime();
 })();
