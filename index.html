@@ -277,7 +277,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.15 ・ グラフ選択と構成表示</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.16 ・ 資産入力の簡素化</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -458,7 +458,7 @@
         <p class="help">CSVには過去の変更履歴や月別記録を含めません。CSV取込前には、上のJSONバックアップも保存してください。Excel用のUTF-8（BOM付き）で出力します。</p>
       </div>
       <p class="asset-description">銀行口座・証券口座とは連携しません。口座番号、パスワード、暗証番号を登録しないでください。</p></div></details>
-        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.15</p>
+        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.16</p>
       </section>
     </section>
   </main>
@@ -486,13 +486,13 @@
   <div id="assets-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="assets-modal-title"><div class="modal">
     <div class="modal-head"><h2 id="assets-modal-title">資産を登録</h2><button type="button" class="btn ghost small" data-asset-action="close">✕ 閉じる</button></div>
     <form id="assets-form"><input type="hidden" id="assets-edit-id"><div class="form-grid">
-      <div class="field wide"><label for="assets-name">資産名 *</label><input id="assets-name" class="input" maxlength="120" required placeholder="例：生活用預金、国内株式"></div>
+      
       <div class="field"><label for="assets-type">種類 *</label><select id="assets-type" class="input" required></select></div>
       <div class="field"><label for="assets-amount">残高・評価額（円） *</label><input id="assets-amount" class="input" type="number" min="0" max="1000000000000" step="1" inputmode="numeric" required placeholder="例：500000"></div>
       <div class="field wide"><label for="assets-date">評価日 *</label><input id="assets-date" class="input" type="date" required></div>
       <div class="field wide"><label for="assets-note">メモ（任意）</label><textarea id="assets-note" class="input" maxlength="600" placeholder="口座番号やパスワードは入力しないでください"></textarea></div>
     </div><div class="modal-foot"><button type="button" class="btn outline" data-asset-action="close">キャンセル</button><button type="submit" class="btn primary">保存する</button></div></form>
-    <p class="help" style="margin-top:10px">金額を変更すると評価額の変更履歴が残ります。運用利回りは計算しません。</p>
+    <p class="help" style="margin-top:10px">種類を選ぶだけで登録できます。登録済みの種類は資産入力画面から更新してください。新しい種類は設定から追加できます。</p>
   </div></div>
   <div id="assets-quick-modal" class="modal-overlay quick-modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="assets-quick-title">
     <div class="quick-modal">
@@ -631,6 +631,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=115" defer></script>
+  <script src="assets.js?v=116" defer></script>
 </body>
 </html>
