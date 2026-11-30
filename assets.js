@@ -75,40 +75,122 @@
    show('assets-yoy',plusMonths(current,-12),'前年同月');
    renderLifetime();
  }
- function renderChart(){
-   const monthsMap=monthlyPoints(),now=today().slice(0,7);
-   const range=$('assets-chart-range').value||'12';
-   const raw=[...monthsMap.keys()].sort();
-   const start=range==='all'?(raw[0]||now):plusMonths(now,-Number(range)+1);
-   const months=[];
-   for(let m=start;m<=now&&months.length<1200;m=plusMonths(m,1))months.push(m);
-   const points=months.map((month,i)=>({month,index:i,snapshot:monthsMap.get(month)||null}));
-   const observed=points.filter(x=>x.snapshot);
-   if(!observed.length){$('assets-chart').innerHTML='<div class="empty">表示期間に資産評価額の記録がありません。</div>';return;}
-   const values=observed.map(p=>p.snapshot.total);
-   let min=Math.min(...values),max=Math.max(...values);
-   const padValue=Math.max(100,Math.round((max-min)*.16),Math.round(max*.07));
-   min=Math.max(0,min-padValue);max+=padValue;
-   if(max===min)max=min+1;
-   const left=66,right=18,top=18,bottom=46,width=680,height=256,plotWidth=width-left-right,plotHeight=height-top-bottom;
-   const x=i=>left+(months.length===1?plotWidth/2:i*plotWidth/(months.length-1));
-   const y=value=>top+plotHeight-(value-min)/(max-min)*plotHeight;
-   let path='',prev=-10;
-   for(const p of observed){path+=(p.index===prev+1?' L':' M')+x(p.index).toFixed(1)+','+y(p.snapshot.total).toFixed(1);prev=p.index;}
-   const axes=Array.from({length:4},(_,i)=>{
-     const value=min+(max-min)*i/3,yy=y(value);
-     return `<line x1="${left}" x2="${width-right}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="#e3edf6" stroke-width="1"/><text x="${left-7}" y="${(yy+4).toFixed(1)}" text-anchor="end" fill="#758ca2" font-size="11">${value>=100000000?(value/100000000).toFixed(1)+'億':value>=10000?(value/10000).toFixed(1)+'万':Math.round(value).toLocaleString('ja-JP')+'円'}</text>`;
-   }).join('');
-   const step=months.length<=12?2:Math.max(3,Math.ceil(months.length/8));
-   const ticks=months.map((m,i)=>{
-     if(i%step!==0&&i!==months.length-1)return '';
-     const label=m.slice(5)==='01'||i===0?`${Number(m.slice(0,4))}年${Number(m.slice(5))}月`:`${Number(m.slice(5))}月`;
-     return `<text x="${x(i).toFixed(1)}" y="${height-13}" text-anchor="middle" fill="#758ca2" font-size="11">${label}</text>`;
-   }).join('');
-   const dots=observed.map(p=>`<circle cx="${x(p.index).toFixed(1)}" cy="${y(p.snapshot.total).toFixed(1)}" r="4.4" fill="#1768b5" stroke="white" stroke-width="1.5"><title>${p.snapshot.date}：${money(p.snapshot.total)}</title></circle>`).join('');
-   $('assets-chart').innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="資産総額の月別推移。記録のない月は線をつなぎません。" style="width:100%;height:auto;display:block">${axes}<path d="${path}" fill="none" stroke="#1768b5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${dots}${ticks}</svg>`;
- }
-
+let selectedTrendMonth='',trendState=null;
+function typeColor(type){
+  const colors=['#ffa514','#19b9ac','#f54269','#8581f5','#68b8ff','#b58afa','#9bc95c','#e99c70'];
+  const preferred={'sbi証券':0,'銀行':1,'預金':1,'パチンコ':2,'現金':3};
+  const key=String(type).normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+  const index=Object.prototype.hasOwnProperty.call(preferred,key)?preferred[key]:4+Math.max(0,TYPES.indexOf(type))%4;
+  return colors[index];
+}
+function recordedView(month,live=false){
+  const now=today().slice(0,7);
+  if(live&&data.assets.length){
+    const sums=new Map();
+    for(const a of data.assets)sums.set(a.type,(sums.get(a.type)||0)+a.amount);
+    return {month:now,date:'現在の登録残高',total:totalAssets(),groups:[...sums].map(([type,amount])=>({type,amount,color:typeColor(type)})).sort((a,b)=>b.amount-a.amount),live:true};
+  }
+  const snapshot=monthlyPoints().get(month),sums=new Map();
+  for(const p of data.typeAuto||[])if(p.month===month)sums.set(p.type,p.amount);
+  for(const p of data.typeMonthly||[])if(p.month===month)sums.set(p.type,p.amount);
+  // Current categories may be used only if a total was actually captured on the same date and agrees.
+  if(month===now&&snapshot&&!snapshot.manual&&data.assets.length&&snapshot.total===totalAssets()){
+    sums.clear();for(const a of data.assets)sums.set(a.type,(sums.get(a.type)||0)+a.amount);
+  }
+  return {month,date:snapshot?.manual?month+' 月末（登録値）':snapshot?.date||month,total:snapshot?.total??null,groups:[...sums].map(([type,amount])=>({type,amount,color:typeColor(type)})).sort((a,b)=>b.amount-a.amount),live:false};
+}
+function compositionMarkup(view,donut=false){
+  const groups=view.groups,total=view.total,sum=groups.reduce((n,g)=>n+g.amount,0);
+  const known=total!==null&&sum===total&&groups.length>0,denominator=known?total:sum;
+  const label=view.live?'現在の登録残高':view.date;
+  const note=!groups.length?'この時点の種類別内訳は未登録です。過去CSVの各金額列を種類別に登録してください。':!known?(total===null?'総資産の記録がないため、内訳合計に対する比率を表示します。':'総資産と登録済み内訳の合計が一致しません。内訳合計に対する比率を表示します。差額：'+signedMoney(total-sum)):'';
+  const legend=groups.map(p=>`<div class="simple-composition-row"><span class="simple-color" style="background:${p.color}"></span><span class="simple-composition-name">${esc(p.type)}</span><strong>${money(p.amount)}</strong><span class="simple-percent">${denominator>0?(100*p.amount/denominator).toFixed(1)+'%':'—'}</span></div>`).join('');
+  let graphic='';
+  if(donut&&sum>0){
+    let offset=0;const c=2*Math.PI*87;
+    const arcs=groups.filter(p=>p.amount>0).map(p=>{const len=c*p.amount/sum;const markup=`<circle cx="110" cy="110" r="87" fill="none" stroke="${p.color}" stroke-width="25" stroke-dasharray="${len} ${Math.max(0,c-len)}" stroke-dashoffset="${-offset}" transform="rotate(-90 110 110)"/>`;offset+=len;return markup;}).join('');
+    graphic=`<svg viewBox="0 0 220 220" role="img" aria-label="種類別資産構成" style="width:min(100%,320px);display:block;margin:10px auto 18px">${arcs}<text x="110" y="102" text-anchor="middle" font-size="12" fill="#aab0c2">${known?'総資産':'内訳合計'}</text><text x="110" y="124" text-anchor="middle" font-size="${money(sum).length>14?12:18}" font-weight="700" fill="#fff">${esc(money(sum))}</text></svg>`;
+  }else if(sum>0){graphic=`<div class="simple-stack" aria-label="資産の構成">${groups.filter(p=>p.amount>0).map(p=>`<span style="background:${p.color};flex:${p.amount} 1 0"></span>`).join('')}</div>`;}
+  return `<p class="help composition-date">${esc(label)}${!view.live&&total!==null?' ・ 総資産 '+money(total):''}</p>${graphic}${legend}${note?`<p class="help">${esc(note)}</p>`:''}${!groups.length&&!view.live?'<button type="button" class="btn soft small" data-asset-link="settings">過去CSVの登録・確認</button>':''}`;
+}
+function renderPortfolio(){
+  const target=$('assets-portfolio-donut'),select=$('assets-portfolio-month');
+  if(!target)return;
+  const now=today().slice(0,7);
+  const months=[...new Set([...monthlyPoints().keys(),...(data.typeMonthly||[]).map(p=>p.month),...(data.typeAuto||[]).map(p=>p.month)])].filter(m=>m<=now).sort().reverse();
+  const choices=(data.assets.length?'<option value="live">現在の資産</option>':'')+months.map(m=>`<option value="${m}">${m.replace('-','年')}月の記録</option>`).join('');
+  if(select){
+    const previous=select.value;
+    if(select.innerHTML!==choices)select.innerHTML=choices;
+    select.value=(previous==='live'&&data.assets.length)||months.includes(previous)?previous:data.assets.length?'live':months[0]||'';
+    select.disabled=!choices;
+  }
+  const choice=select?.value||(data.assets.length?'live':months[0]);
+  if(!choice){target.innerHTML='<div class="empty">資産・過去記録がまだ登録されていません。</div>';return;}
+  const view=recordedView(choice==='live'?now:choice,choice==='live');
+  target.innerHTML=compositionMarkup(view,true);
+  const breakdown=$('assets-breakdown');
+  if(breakdown)breakdown.innerHTML=compositionMarkup(view,false);
+}
+function updateTrendSelection(month){
+  if(!trendState)return;
+  const p=trendState.observed.find(v=>v.month===month);if(!p)return;
+  selectedTrendMonth=month;
+  const view=recordedView(month);
+  const selected=$('assets-trend-selected'),detail=$('assets-trend-detail'),change=$('assets-trend-change');
+  if(selected)selected.textContent=money(p.snapshot.total);
+  if(detail)detail.innerHTML=`<h3>${esc(view.date)}の内訳</h3>`+compositionMarkup(view,false);
+  const all=monthlyPoints(),first=[...all.entries()].sort((a,b)=>a[0].localeCompare(b[0]))[0];
+  const base=data.startBaseline&&data.startBaseline.date.slice(0,7)<=month?data.startBaseline:first?.[0]<=month?first[1]:null;
+  if(change){
+    const diff=base?p.snapshot.total-base.total:null;
+    change.textContent=(diff===null?'比較データなし':signedMoney(diff)+(base.total>0?'（'+(diff>0?'+':'')+(100*diff/base.total).toFixed(1)+'%）':''))+' ・ '+view.date;
+    change.classList.toggle('gain',diff!==null&&diff>0);change.classList.toggle('loss',diff!==null&&diff<0);
+  }
+  const cursor=$('assets-trend-cursor'),dot=$('assets-trend-dot');
+  if(cursor){cursor.setAttribute('x1',trendState.x(p.index));cursor.setAttribute('x2',trendState.x(p.index));}
+  if(dot){dot.setAttribute('cx',trendState.x(p.index));dot.setAttribute('cy',trendState.y(p.snapshot.total));}
+  const svg=$('assets-trend-svg');if(svg)svg.setAttribute('aria-label','資産推移。選択中 '+view.date+' '+money(p.snapshot.total)+'。左右キーで記録を選択できます。');
+}
+function renderChart(){
+  const target=$('assets-chart'),monthsMap=monthlyPoints(),now=today().slice(0,7);
+  const range=$('assets-chart-range').value||'12',raw=[...monthsMap.keys()].sort();
+  const start=range==='all'?(raw[0]||now):plusMonths(now,-Number(range)+1),months=[];
+  for(let m=start;m<=now&&months.length<1200;m=plusMonths(m,1))months.push(m);
+  const observed=months.map((month,index)=>({month,index,snapshot:monthsMap.get(month)})).filter(p=>p.snapshot);
+  if(!observed.length){trendState=null;target.innerHTML='<div class="empty">表示期間に資産評価額の記録がありません。</div>';if($('assets-trend-selected'))$('assets-trend-selected').textContent='記録なし';if($('assets-trend-change'))$('assets-trend-change').textContent='';if($('assets-trend-detail'))$('assets-trend-detail').innerHTML='';return;}
+  const W=680,H=330,L=65,R=19,T=18,B=40;
+  const views=observed.map(p=>({...p,view:recordedView(p.month)}));
+  const categoryNames=[...new Set(views.flatMap(p=>p.view.groups.map(g=>g.type)))];
+  const max=Math.max(100,...observed.map(p=>p.snapshot.total),...views.flatMap(p=>p.view.groups.map(g=>g.amount)))*1.07;
+  const x=i=>L+(months.length===1?(W-L-R)/2:i*(W-L-R)/(months.length-1)),y=n=>T+(H-T-B)*(1-n/max);
+  function pathOf(points){let prev=-10;return points.map(p=>{const cmd=p.index===prev+1?' L':' M';prev=p.index;return cmd+x(p.index).toFixed(1)+','+y(p.amount).toFixed(1);}).join('');}
+  const axes=Array.from({length:5},(_,i)=>{const val=max*i/4,yy=y(val);const label=val>=1e8?(val/1e8).toFixed(1)+'億':val>=1e4?(val/1e4).toFixed(0)+'万':Math.round(val)+'円';return `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#343646"/><text x="${L-7}" y="${yy+4}" text-anchor="end" fill="#aab0c3" font-size="13">${label}</text>`;}).join('');
+  const step=Math.max(1,Math.ceil(months.length/6));
+  const ticks=months.map((m,i)=>i%step===0||i===months.length-1?`<text x="${x(i)}" y="${H-12}" text-anchor="${i===0?'start':i===months.length-1?'end':'middle'}" fill="#aab0c3" font-size="14">${m.slice(2).replace('-','/')}</text>`:'').join('');
+  const categoryLines=categoryNames.map(type=>{const points=views.flatMap(p=>{const g=p.view.groups.find(g=>g.type===type);return g?[{index:p.index,amount:g.amount}]:[];});return `<polyline points="" fill="none"/><path d="${pathOf(points)}" fill="none" stroke="${typeColor(type)}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>`;}).join('');
+  const totalPath=pathOf(observed.map(p=>({index:p.index,amount:p.snapshot.total})));
+  target.innerHTML=`<svg id="assets-trend-svg" tabindex="0" viewBox="0 0 ${W} ${H}" role="img" style="width:100%;display:block;touch-action:pan-y"><g>${axes}</g>${categoryLines}<path d="${totalPath}" fill="none" stroke="#f1f2ff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>${observed.map(p=>`<circle cx="${x(p.index)}" cy="${y(p.snapshot.total)}" r="3" fill="#f1f2ff"/>`).join('')}<line id="assets-trend-cursor" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#a5aabe" stroke-width="1.5" stroke-dasharray="5 5"/><circle id="assets-trend-dot" r="6" fill="#101016" stroke="#fff" stroke-width="3"/>${ticks}</svg>`;
+  trendState={observed,x,y,W,H};
+  updateTrendSelection(observed.some(p=>p.month===selectedTrendMonth)?selectedTrendMonth:observed.at(-1).month);
+}
+function installTrendSelection(){
+  const target=$('assets-chart');if(!target)return;
+  let pointer=null,startX=0,startY=0,horizontal=false;
+  const pick=clientX=>{
+    const svg=$('assets-trend-svg');if(!svg||!trendState)return;
+    const rect=svg.getBoundingClientRect();if(!rect.width)return;
+    const xx=(clientX-rect.left)*trendState.W/rect.width;
+    const closest=trendState.observed.reduce((best,p)=>Math.abs(trendState.x(p.index)-xx)<Math.abs(trendState.x(best.index)-xx)?p:best);
+    updateTrendSelection(closest.month);
+  };
+  target.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;pointer=e.pointerId;startX=e.clientX;startY=e.clientY;horizontal=false;});
+  target.addEventListener('pointermove',e=>{if(e.pointerId!==pointer)return;const dx=Math.abs(e.clientX-startX),dy=Math.abs(e.clientY-startY);if(!horizontal&&dx>7&&dx>dy){horizontal=true;target.setPointerCapture?.(pointer);}if(horizontal)pick(e.clientX);});
+  target.addEventListener('pointerup',e=>{if(e.pointerId!==pointer)return;if(horizontal||Math.hypot(e.clientX-startX,e.clientY-startY)<12)pick(e.clientX);pointer=null;horizontal=false;});
+  target.addEventListener('pointercancel',()=>{pointer=null;horizontal=false;});
+  target.addEventListener('keydown',e=>{if(!trendState||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const arr=trendState.observed,i=arr.findIndex(p=>p.month===selectedTrendMonth);const next=e.key==='Home'?0:e.key==='End'?arr.length-1:Math.max(0,Math.min(arr.length-1,i+(e.key==='ArrowLeft'?-1:1)));updateTrendSelection(arr[next].month);});
+  const select=$('assets-portfolio-month');if(select)select.addEventListener('change',renderPortfolio);
+}
   // The optional starting balance is separate from month-end records.
   function renderLifetime(){
     const amount=$('assets-lifetime-amount'),rate=$('assets-lifetime-rate'),detail=$('assets-lifetime-detail');
@@ -457,14 +539,10 @@ function renderSimpleDashboard(){
     const end=observed.at(-1);
     home.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="過去12か月の総資産推移" style="width:100%;display:block"><defs><linearGradient id="simpleTrendFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8994ff" stop-opacity=".32"/><stop offset="1" stop-color="#8994ff" stop-opacity="0"/></linearGradient></defs><path d="M${L},${T+38} H${W-R} M${L},${T+95} H${W-R}" stroke="#343646" fill="none"/><path d="${area}" fill="url(#simpleTrendFill)"/><path d="${line}" fill="none" stroke="#8994ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>${observed.map(p=>`<circle cx="${x(p.i)}" cy="${y(p.p.total)}" r="${p===end?5:2.5}" fill="${p===end?'#fff':'#8994ff'}"><title>${esc(p.m)}：${money(p.p.total)}</title></circle>`).join('')}<text x="${L}" y="${H-5}" font-size="15" fill="#969cad">${start.replace('-','/')}</text><text x="${W-R}" y="${H-5}" font-size="15" fill="#969cad" text-anchor="end">${now.replace('-','/')}</text></svg>`;
   }
-  const total=totalAssets();
-  const colors=['#ffa514','#19b9ac','#f54269','#8581f5','#68b8ff','#b58afa','#9bc95c','#e99c70'];
-  const groups=TYPES.map((type,i)=>({type,color:colors[i%colors.length],amount:data.assets.filter(a=>a.type===type).reduce((n,a)=>n+a.amount,0)})).filter(p=>p.amount>0).sort((a,b)=>b.amount-a.amount);
-  const legend=groups.map(p=>`<div class="simple-composition-row"><span class="simple-color" style="background:${p.color}"></span><span class="simple-composition-name">${esc(p.type)}</span><strong>${money(p.amount)}</strong><span class="simple-percent">${(100*p.amount/total).toFixed(1)}%</span></div>`).join('');
-  composition.innerHTML=total>0?`<div class="simple-stack" aria-label="資産の構成">${groups.map(p=>`<span style="background:${p.color};flex:${p.amount} 1 0"></span>`).join('')}</div>${legend}`:'<div class="empty">資産を登録すると構成を表示します。</div>';
-  let offset=0;const circumference=2*Math.PI*87;
-  const arcs=groups.map(p=>{const len=circumference*p.amount/total;const markup=`<circle cx="110" cy="110" r="87" fill="none" stroke="${p.color}" stroke-width="25" stroke-dasharray="${len} ${Math.max(0,circumference-len)}" stroke-dashoffset="${-offset}" transform="rotate(-90 110 110)"/>`;offset+=len;return markup;}).join('');
-  portfolio.innerHTML=total>0?`<svg viewBox="0 0 220 220" role="img" aria-label="種類別資産構成" style="width:min(100%,320px);display:block;margin:10px auto 18px">${arcs}<text x="110" y="102" text-anchor="middle" font-size="12" fill="#aab0c2">総資産</text><text x="110" y="124" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">${esc(money(total))}</text></svg>${legend}`:'<div class="empty">構成データがありません。</div>';
+  const latest=[...monthlyPoints().keys()].sort().at(-1);
+  const view=data.assets.length?recordedView(now,true):latest?recordedView(latest):null;
+  composition.innerHTML=view?compositionMarkup(view,false):'<div class="empty">資産を登録すると構成を表示します。</div>';
+  renderPortfolio();
 }
 let assetPage='home';
 function changeAssetPage(page){
@@ -474,6 +552,7 @@ function changeAssetPage(page){
   panels.forEach(node=>node.hidden=node.dataset.assetPage!==page);
   document.querySelectorAll('[data-asset-nav]').forEach(node=>{const active=node.dataset.assetNav===page;node.classList.toggle('active',active);if(active)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');});
   const heading=$('asset-page-title');if(heading)heading.textContent={home:'ホーム',trend:'資産推移',input:'資産入力',portfolio:'ポートフォリオ',settings:'設定'}[page];
+  if(page==='portfolio')renderPortfolio();
   window.scrollTo(0,0);
 }
   function renderAssets(){
@@ -490,15 +569,13 @@ function changeAssetPage(page){
     $('assets-list').innerHTML=grouped.length?grouped.map(g=>`<section class="quick-asset-group"><h2 class="quick-asset-category">${esc(g.type)}</h2>${g.items.map(a=>`<button type="button" class="item quick-asset-card" data-asset-action="quick-edit" data-id="${esc(a.id)}"><span class="quick-asset-info"><strong>${esc(a.name)}</strong><small>前回入力日：${esc(formatQuickDate(a.date))}</small><b>${money(a.amount)}</b></span><span class="simple-chevron" aria-hidden="true">›</span></button>`).join('')}</section>`).join(''):'<div class="card empty">資産はまだ登録されていません。</div>';
     if(manager)manager.innerHTML=management||'<div class="empty">登録済みの資産はありません。</div>';
     else $('assets-list').innerHTML+=management;
-    const byType=TYPES.map(type=>({type,amount:items.filter(a=>a.type===type).reduce((sum,a)=>sum+a.amount,0)})).filter(a=>a.amount>0).sort((a,b)=>b.amount-a.amount);
-    const max=Math.max(1,...byType.map(a=>a.amount));
-    $('assets-breakdown').innerHTML=byType.length?byType.map(a=>`<div class="bar-row"><div class="bar-info"><span>${esc(a.type)}</span><strong>${money(a.amount)}</strong></div><div class="bar-back"><div class="bar-value" style="width:${100*a.amount/max}%"></div></div></div>`).join(''):'<div class="empty">資産を登録すると種類別に表示されます。</div>';
     const history=items.flatMap(a=>a.history.map(h=>({name:a.name,...h}))).sort((a,b)=>b.date.localeCompare(a.date));
     $('assets-history').innerHTML=history.length?history.slice(0,50).map(h=>`<div class="asset-history-entry"><strong>${esc(h.name)}</strong><div class="tiny muted">${esc(h.date)}：${money(h.from)} → ${money(h.to)}</div></div>`).join(''):'<div class="empty">金額を変更すると履歴を表示します。</div>';
   }
   function changeMode(next){
     if(next!=='cost'&&next!=='assets')return;
     document.body.classList.toggle('assets-mode',next==='assets');
+    document.documentElement?.classList.toggle('assets-mode',next==='assets');
     $('assets-screen').hidden=next!=='assets';
     document.querySelectorAll('[data-mode-view]').forEach(b=>{const yes=b.dataset.modeView===next;b.classList.toggle('active',yes);b.setAttribute('aria-pressed',String(yes));});
     if(next==='assets')changeAssetPage(assetPage);
@@ -1082,4 +1159,5 @@ function installCombinedBackup(){
   installHistoricalCSV();
   installLifetime();
   installQuick();
+  installTrendSelection();
 })();
