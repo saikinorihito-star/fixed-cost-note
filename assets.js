@@ -466,9 +466,14 @@ function changeAssetPage(page){
     $('assets-count').textContent=items.length+'件';
     compareRender();renderChart();renderHistorical();renderIndividualTrend();renderTypeSettings();renderSimpleDashboard();
     const sorted=[...items].sort((a,b)=>TYPES.indexOf(a.type)-TYPES.indexOf(b.type)||a.name.localeCompare(b.name,'ja'));
-    $('assets-list').innerHTML=sorted.length?sorted.map(a=>`
-      <article class="item simple-input-item"><span class="tag blue">${esc(a.type)}</span><button type="button" class="simple-input-main" data-asset-action="quick-edit" data-id="${a.id}"><span><strong>${esc(a.name)}</strong><small>前回入力日：${esc(a.date)}</small><b>${money(a.amount)}</b></span><span class="simple-chevron">›</span></button>
-      <details class="simple-item-details"><summary>詳細・履歴・削除</summary>${a.note?`<div class="mini-note">${esc(a.note)}</div>`:''}<div class="item-actions"><button class="btn soft small" data-asset-action="edit" data-id="${a.id}">編集</button><button class="btn ghost small" data-asset-action="history" data-id="${a.id}">変更履歴（${a.history.length}）</button><button class="btn danger small" data-asset-action="delete" data-id="${a.id}">削除</button></div><div id="asset-history-${a.id}" hidden></div></details></article>`).join(''):'<div class="card empty">資産はまだ登録されていません。<br>「＋ 資産を登録」を押してください。</div>';
+    const management=sorted.map(a=>`<article class="item"><div class="item-header"><h3>${esc(a.name)}</h3><strong>${money(a.amount)}</strong></div>
+      ${a.note?`<div class="mini-note">${esc(a.note)}</div>`:''}
+      <div class="item-actions"><button type="button" class="btn soft small" data-asset-action="edit" data-id="${esc(a.id)}">詳細編集</button><button type="button" class="btn ghost small" data-asset-action="history" data-id="${esc(a.id)}">変更履歴（${a.history.length}）</button><button type="button" class="btn danger small" data-asset-action="delete" data-id="${esc(a.id)}">削除</button></div><div id="asset-history-${esc(a.id)}" hidden></div></article>`).join('');
+    const manager=$('assets-manage-list');
+    const grouped=TYPES.map(type=>({type,items:sorted.filter(a=>a.type===type)})).filter(g=>g.items.length);
+    $('assets-list').innerHTML=grouped.length?grouped.map(g=>`<section class="quick-asset-group"><h2 class="quick-asset-category">${esc(g.type)}</h2>${g.items.map(a=>`<button type="button" class="item quick-asset-card" data-asset-action="quick-edit" data-id="${esc(a.id)}"><span class="quick-asset-info"><strong>${esc(a.name)}</strong><small>前回入力日：${esc(formatQuickDate(a.date))}</small><b>${money(a.amount)}</b></span><span class="simple-chevron" aria-hidden="true">›</span></button>`).join('')}</section>`).join(''):'<div class="card empty">資産はまだ登録されていません。</div>';
+    if(manager)manager.innerHTML=management||'<div class="empty">登録済みの資産はありません。</div>';
+    else $('assets-list').innerHTML+=management;
     const byType=TYPES.map(type=>({type,amount:items.filter(a=>a.type===type).reduce((sum,a)=>sum+a.amount,0)})).filter(a=>a.amount>0).sort((a,b)=>b.amount-a.amount);
     const max=Math.max(1,...byType.map(a=>a.amount));
     $('assets-breakdown').innerHTML=byType.length?byType.map(a=>`<div class="bar-row"><div class="bar-info"><span>${esc(a.type)}</span><strong>${money(a.amount)}</strong></div><div class="bar-back"><div class="bar-value" style="width:${100*a.amount/max}%"></div></div></div>`).join(''):'<div class="empty">資産を登録すると種類別に表示されます。</div>';
@@ -483,6 +488,56 @@ function changeAssetPage(page){
     if(next==='assets')changeAssetPage(assetPage);
     else window.scrollTo(0,0);
   }
+function formatQuickDate(date){
+  if(!isDate(date))return date;
+  const d=new Date(date+'T00:00:00Z');
+  return date.replace(/-/g,'/')+'（'+'日月火水木金土'[d.getUTCDay()]+'）';
+}
+function updateQuickViewport(){
+  const panel=$('assets-quick-modal');if(!panel||panel.hidden)return;
+  const v=window.visualViewport;
+  if(v&&v.height>0){panel.style.setProperty('--quick-height',v.height+'px');panel.style.setProperty('--quick-top',Math.max(0,v.offsetTop)+'px');}
+}
+let quickAssetId='',quickPreviousOverflow='';
+function closeQuick(){
+  const panel=$('assets-quick-modal');if(!panel)return;
+  $('assets-quick-amount').blur();panel.hidden=true;quickAssetId='';
+  document.body.style.overflow=quickPreviousOverflow;
+}
+function openQuick(id){
+  const a=data.assets.find(x=>x.id===id),panel=$('assets-quick-modal');
+  if(!a)return;
+  if(!panel){openForm(id,true);return;}
+  quickAssetId=id;
+  $('assets-quick-title').textContent=a.name;
+  $('assets-quick-last').textContent='現在の残高：'+money(a.amount);
+  const date=$('assets-quick-date');date.value=today();date.max=today();date.min=a.date<=today()?a.date:today();
+  $('assets-quick-amount').value='';$('assets-quick-error').textContent='';
+  quickPreviousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';panel.hidden=false;updateQuickViewport();
+  $('assets-quick-amount').focus();
+}
+function installQuick(){
+  const form=$('assets-quick-form');if(!form)return;
+  const panel=$('assets-quick-modal'),amount=$('assets-quick-amount'),date=$('assets-quick-date'),error=$('assets-quick-error');
+  const fail=message=>{error.textContent=message;};
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const a=data.assets.find(x=>x.id===quickAssetId);
+    if(!a){fail('資産が見つかりません。閉じて選び直してください。');return;}
+    const raw=String(amount.value).normalize('NFKC').trim();
+    if(!/^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$/.test(raw)||!validMoney(Number(raw.replace(/,/g,'')))){fail('0円以上の整数を入力してください。');return;}
+    if(!isDate(date.value)||date.value>today()||(a.date<=today()&&date.value<a.date)){fail('前回評価日から本日までの日付を選択してください。');return;}
+    const value=Number(raw.replace(/,/g,'')),before=copy(data);
+    if(a.amount!==value){a.history.push({date:date.value,from:a.amount,to:value});if(a.history.length>200)a.history=a.history.slice(-200);}
+    a.amount=value;a.date=date.value;
+    if(commit(before,'資産を更新しました。'))closeQuick();
+    else fail('保存できませんでした。再読み込みしてからお試しください。');
+  });
+  for(const node of [amount,date])node.addEventListener('input',()=>{error.textContent='';});
+  panel.addEventListener('click',e=>{if(e.target===panel)closeQuick();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)closeQuick();});
+  if(window.visualViewport){window.visualViewport.addEventListener('resize',updateQuickViewport);window.visualViewport.addEventListener('scroll',updateQuickViewport);}
+}
   function openForm(id=null,quick=false){
     const a=id?data.assets.find(a=>a.id===id):null;
     $('assets-modal-title').textContent=a?'資産を編集':'資産を登録';
@@ -565,7 +620,9 @@ function changeAssetPage(page){
     if(act==='snapshot'){if(!data.assets.length){notify('資産を登録してから総額を記録してください。');return;}const before=copy(data);commit(before,'本日の資産総額を記録しました。');}
     if(act==='close')closeForm();
     if(act==='edit'&&a)openForm(id);
-    if(act==='quick-edit'&&a)openForm(id,true);
+    if(act==='quick-edit'&&a)openQuick(id);
+    if(act==='quick-close')closeQuick();
+    if(act==='input-history'){const d=$('assets-input-history');if(d){d.open=!d.open;if(d.open)d.scrollIntoView({block:'nearest'});}}
     if(act==='history'&&a){const panel=$('asset-history-'+id);panel.hidden=!panel.hidden;if(!panel.hidden)panel.innerHTML=`<div class="history"><h4>${esc(a.name)}の変更履歴</h4>${a.history.length?a.history.slice().reverse().map(h=>`<div class="history-entry"><b>${esc(h.date)}</b>${money(h.from)} → ${money(h.to)}</div>`).join(''):'<div class="tiny muted">履歴はありません。</div>'}</div>`;}
     if(act==='delete'&&a&&confirm(`「${a.name}」とその変更履歴を削除しますか？`)){const before=copy(data);data.assets=data.assets.filter(x=>x.id!==id);commit(before,'資産を削除しました。');}
     if(act==='csv-export')downloadCSV();
@@ -998,4 +1055,5 @@ function installCombinedBackup(){
   installCombinedBackup();
   installHistoricalCSV();
   installLifetime();
+  installQuick();
 })();
