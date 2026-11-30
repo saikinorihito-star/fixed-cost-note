@@ -194,6 +194,38 @@
     body.assets-mode .asset-home-chart-card .assets-chart-range{max-width:49%}
     @media(max-width:360px){body.assets-mode .main{padding:0 10px}.simple-home-card{padding:12px}.simple-composition-row{font-size:12px;gap:5px;grid-template-columns:7px minmax(0,1fr) auto 38px}.asset-nav{font-size:9px}}
     
+
+    .quick-input-heading{position:relative;margin:-12px 0 21px;min-height:28px}
+    .quick-input-heading .simple-page-description{margin:0;padding:0 42px}
+    .quick-history-button{position:absolute;right:0;top:-9px;width:39px;height:39px;border:0;background:transparent;color:#d6d7e1;display:grid;place-items:center}
+    .quick-history-button svg{width:24px;height:24px}
+    .quick-asset-group{display:grid;gap:9px;margin:0 0 9px}
+    .quick-asset-category{justify-self:start;margin:0 0 3px;padding:7px 16px;background:#242539;color:#a4aaff;border-radius:24px;font-size:13px;font-weight:650;overflow-wrap:anywhere;max-width:100%}
+    body.assets-mode .quick-asset-card{display:flex;align-items:center;justify-content:space-between;width:100%;min-width:0;gap:10px;padding:15px 16px;border-radius:20px;text-align:left;color:inherit}
+    .quick-asset-info{min-width:0;flex:1;display:flex;align-items:baseline;flex-wrap:wrap;column-gap:8px;row-gap:5px}
+    .quick-asset-info strong{flex-basis:100%;font-size:17px;overflow-wrap:anywhere;font-weight:650}
+    .quick-asset-info small{font-size:11px;color:#aaaec0;overflow-wrap:anywhere}
+    .quick-asset-info b{font-size:13px;color:#c6c9d8;font-weight:600;overflow-wrap:anywhere}
+    .quick-new-button{margin:10px 0 15px}
+    #assets-manage-list .item{margin-bottom:8px}
+    body.assets-mode .quick-modal-overlay{align-items:center;justify-content:center;inset:auto 0 auto;top:var(--quick-top,0px);height:100dvh;height:var(--quick-height,100dvh);padding:12px 18px;background:#05050bd4;overscroll-behavior:contain}
+    .quick-modal{width:100%;max-width:340px;border:1px solid #333545;border-radius:20px;background:#222330;color:#f4f4fa;overflow:auto;max-height:100%;box-shadow:0 16px 45px #0005}
+    .quick-modal h2{text-align:center;font-size:20px;font-weight:750;margin:22px 16px 16px;overflow-wrap:anywhere}
+    .quick-modal-fields{padding:0 18px 14px}
+    .quick-date-label{display:block;color:#aeb2c4;font-size:12px;margin:0 0 6px}
+    body.assets-mode .quick-date{background:#282937;border:0;border-radius:9px;min-height:44px;font-size:17px;text-align:center}
+    .quick-last{color:#9ea3b7;font-size:12px;margin:12px 0 10px;text-align:center}
+    .quick-amount-wrap{display:flex;align-items:center;gap:10px;background:#282937;border-radius:10px;padding:12px 13px;color:#fff;font-size:20px}
+    .quick-amount-wrap input{min-width:0;width:100%;border:0;background:transparent;color:#fff;font-size:21px;padding:0;outline:none;text-align:center}
+    .quick-amount-wrap input::placeholder{color:#85899f}
+    .quick-amount-wrap:focus-within{outline:2px solid #9098ff}
+    .quick-error{font-size:12px;color:#ff9ba4;margin:7px 0 0;line-height:1.4}
+    .quick-error:empty{display:none}
+    .quick-modal-actions{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #343544}
+    .quick-modal-actions button{background:none;color:#a2a6ff;border:0;padding:16px 6px;font-size:16px;font-weight:650;min-height:50px}
+    .quick-modal-actions button+button{border-left:1px solid #343544}
+    @media(max-height:460px){.quick-modal h2{margin:10px 12px 8px;font-size:17px}.quick-modal-fields{padding-bottom:8px}.quick-last{margin:6px 0}.quick-modal-actions button{padding:10px;min-height:40px}}
+
   </style>
 </head>
 <body class="assets-mode">
@@ -226,7 +258,7 @@
       <div class="section-head"><h2>バックアップ・復元</h2></div>
       <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.13 ・ シンプル画面</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.14 ・ 資産入力画面</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -316,11 +348,11 @@
 </div></details>
       </section>
       <section data-asset-page="input" hidden>
-        <p class="simple-page-description">更新する資産を選択してください。</p>
-              <div class="section-head"><h2>資産一覧</h2><button type="button" class="btn primary" data-asset-action="new">＋ 資産を登録</button></div><div id="assets-list" class="asset-list"></div>
-
-        <details class="simple-settings-group"><summary>評価額の変更履歴<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>評価額の変更履歴</h2></div><div id="assets-history" class="card"></div>
-</div></details>
+        <div class="quick-input-heading"><p class="simple-page-description">入力対象を選択してください</p><button type="button" class="quick-history-button" data-asset-action="input-history" aria-label="変更履歴を表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 3 7M3 5v6h6m3-4v5l3 2"/></svg></button></div>
+        <div id="assets-list" class="asset-list"></div>
+        <button type="button" class="btn soft full quick-new-button" data-asset-action="new">＋ 新しい資産を登録</button>
+        <details class="simple-settings-group" id="assets-input-history"><summary>評価額の変更履歴<span aria-hidden="true">›</span></summary><div class="simple-settings-content"><div id="assets-history" class="card"></div></div></details>
+        <details class="simple-settings-group"><summary>資産の詳細編集・削除<span aria-hidden="true">›</span></summary><div class="simple-settings-content" id="assets-manage-list"></div></details>
       </section>
       <section data-asset-page="portfolio" hidden>
         <div class="card simple-home-card"><div class="simple-card-heading"><h2>資産の構成</h2></div><div id="assets-portfolio-donut"></div></div>
@@ -404,7 +436,7 @@
         <p class="help">CSVには過去の変更履歴や月別記録を含めません。CSV取込前には、上のJSONバックアップも保存してください。Excel用のUTF-8（BOM付き）で出力します。</p>
       </div>
       <p class="asset-description">銀行口座・証券口座とは連携しません。口座番号、パスワード、暗証番号を登録しないでください。</p></div></details>
-        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.13</p>
+        <p class="help" style="text-align:center;margin-top:20px">資産管理 v1.14</p>
       </section>
     </section>
   </main>
@@ -440,6 +472,22 @@
     </div><div class="modal-foot"><button type="button" class="btn outline" data-asset-action="close">キャンセル</button><button type="submit" class="btn primary">保存する</button></div></form>
     <p class="help" style="margin-top:10px">金額を変更すると評価額の変更履歴が残ります。運用利回りは計算しません。</p>
   </div></div>
+  <div id="assets-quick-modal" class="modal-overlay quick-modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="assets-quick-title">
+    <div class="quick-modal">
+      <h2 id="assets-quick-title"></h2>
+      <form id="assets-quick-form" novalidate>
+        <div class="quick-modal-fields">
+          <label class="quick-date-label" for="assets-quick-date">評価日</label>
+          <input type="date" class="input quick-date" id="assets-quick-date" required>
+          <p id="assets-quick-last" class="quick-last"></p>
+          <label class="quick-date-label" for="assets-quick-amount">変更後の残高・評価額</label>
+          <div class="quick-amount-wrap"><span aria-hidden="true">¥</span><input type="text" inputmode="numeric" id="assets-quick-amount" placeholder="金額を入力" autocomplete="off" maxlength="24" required></div>
+          <p id="assets-quick-error" role="alert" class="quick-error"></p>
+        </div>
+        <div class="quick-modal-actions"><button type="button" data-asset-action="quick-close">キャンセル</button><button type="submit">OK</button></div>
+      </form>
+    </div>
+  </div>
   <div id="toast" class="toast" role="status" hidden></div>
   <script>
     'use strict';
@@ -561,6 +609,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=113" defer></script>
+  <script src="assets.js?v=114" defer></script>
 </body>
 </html>
