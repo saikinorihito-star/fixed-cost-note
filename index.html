@@ -547,7 +547,7 @@
       }
       let lastStored=null;
       try{lastStored=localStorage.getItem(KEY);if(lastStored!==null)state=validate(JSON.parse(lastStored));}catch(e){storageReady=false;el('storage-warning').hidden=false;console.warn('Storage initialization failed',e);}
-      const persist = () => {if(!storageReady)return false;try{if(localStorage.getItem(KEY)!==lastStored){storageReady=false;el('storage-warning').hidden=false;return false;}const serialized=JSON.stringify(state);localStorage.setItem(KEY,serialized);lastStored=serialized;el('storage-warning').hidden=true;return true;}catch(e){el('storage-warning').hidden=false;return false;}};
+      const persist = () => {if(!storageReady)return false;try{if(localStorage.getItem(KEY)!==lastStored){storageReady=false;el('storage-warning').hidden=false;return false;}const serialized=JSON.stringify(state);localStorage.setItem(KEY,serialized);if(localStorage.getItem(KEY)!==serialized)throw Error();lastStored=serialized;el('storage-warning').hidden=true;return true;}catch(e){el('storage-warning').hidden=false;return false;}};
        // Do not claim a change was saved if the browser rejects local storage.
        const snapshotState = () => JSON.parse(JSON.stringify(state));
        const commitChange = (previous,message) => {
@@ -632,6 +632,6 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=1162" defer></script>
+  <script src="assets.js?v=1162-storage" defer></script>
 </body>
 </html>

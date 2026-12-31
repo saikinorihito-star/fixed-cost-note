@@ -327,7 +327,7 @@ function installTrendSelection(){
     if(!ready)return false;
     try{
       if(localStorage.getItem(KEY)!==lastStored){ready=false;$('assets-warning').hidden=false;return false;}
-      const serialized=JSON.stringify(data);localStorage.setItem(KEY,serialized);lastStored=serialized;$('assets-warning').hidden=true;return true;
+      const serialized=JSON.stringify(data);localStorage.setItem(KEY,serialized);if(localStorage.getItem(KEY)!==serialized)throw Error();lastStored=serialized;$('assets-warning').hidden=true;return true;
     }catch(err){$('assets-warning').hidden=false;return false;}
   }
   function notify(msg){const t=$('toast');t.textContent=msg;t.hidden=false;setTimeout(()=>{if(t.textContent===msg)t.hidden=true;},3200);}
@@ -1126,13 +1126,24 @@ function installCombinedBackup(){
     if(next.cost)writes.push({key:fixed.key,value:JSON.stringify(next.cost)});
     if(next.asset)writes.push({key:KEY,value:JSON.stringify(next.asset)});
     for(const item of writes)item.old=localStorage.getItem(item.key);
+    if(next.cost)fixed.read();
+    if(next.asset)readAssets();
     const done=[];
     try{
-      for(const item of writes){localStorage.setItem(item.key,item.value);done.push(item);}
+      for(const item of writes){
+        if(localStorage.getItem(item.key)!==item.old)throw Error();
+        localStorage.setItem(item.key,item.value);
+        done.push(item);
+      }
+      for(const item of writes)if(localStorage.getItem(item.key)!==item.value)throw Error();
     }catch(err){
       let rollbackOK=true;
       for(const item of done.reverse()){
-        try{if(item.old===null)localStorage.removeItem(item.key);else localStorage.setItem(item.key,item.old);}
+        try{
+          if(localStorage.getItem(item.key)!==item.value)throw Error();
+          if(item.old===null)localStorage.removeItem(item.key);else localStorage.setItem(item.key,item.old);
+          if(localStorage.getItem(item.key)!==item.old)throw Error();
+        }
         catch(e){rollbackOK=false;}
       }
       if(!rollbackOK){
