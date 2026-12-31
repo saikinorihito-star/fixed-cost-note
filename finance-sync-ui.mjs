@@ -44,7 +44,13 @@ export async function mountFinanceSync(app){
  const empty=(raw,group)=>app.empty(raw);
  const explain={waiting:'元の端末からの保存待ち',same:'同期済み',sent:'送信・再確認済み',received:'受信・保存済み',editing:'入力画面を閉じると再確認します',conflict:'両端末で変更あり・停止',review:'内容の違い・全件削除・送信未確認のため停止',missing:'保存版が見つかりません',rollback:'保存版の不整合・停止',blocked:'通信・保存・データの検査で停止',unconfirmed:'送信結果を確認できません',changed:'変更を再確認します',size:'1版の容量上限を超えています',limit:'保存容量上限・停止',denied:'登録IDの承認待ち','local-unconfirmed':'端末保存の確認ができません'};
  function failure(){status.textContent='処理できませんでした。元のデータ・控えを残してください。'}
- let checks=0;
+ let checks=0, candidate=null, offered=null;
+ const run=$('finance-sync-run');
+ function eligible(raw){
+  const {fixedCosts:f,assetData:a}=JSON.parse(raw);
+  return f.contracts.length===1 && !a.assets.length && !a.snapshots.length &&
+    !a.monthlyManual.length && !a.typeMonthly.length && !a.typeAuto.length && a.startBaseline==null;
+ }
  function reviewReason(g){
   try{
    const prefix='finance-note-sync-v1:'+info.channel+':'+g;
@@ -55,6 +61,10 @@ export async function mountFinanceSync(app){
     if(empty(raw,g))return '初回受信は未完了です。確認画面で取り込みを許可しなかった場合は、今すぐ確認を押してください。';
     const {fixedCosts:f,assetData:a}=JSON.parse(raw);
     const n=a.snapshots.length+a.monthlyManual.length+a.typeMonthly.length+a.typeAuto.length+Number(a.startBaseline!=null);
+    if(eligible(raw)){
+     offered=raw;run.textContent='iPhoneの保存版を確認';
+     return 'この端末の契約1件を保護しています。先に一括バックアップを保存してください。保存版の件数を確認してから取り込めます。';
+    }
     const counts='この端末に契約'+f.contracts.length+'件・資産'+a.assets.length+'件・推移や開始記録'+n+'件。';
     return counts+(n||f.contracts.length||a.assets.length?'記録を保護するため初回受信を停止しました。':'設定が初期状態と異なるため初回受信を停止しました。')+' 上書きしていません。';
    }
@@ -62,6 +72,8 @@ export async function mountFinanceSync(app){
   return '保存内容または送信状態を確認できないため停止しました。';
  }
  function render(){
+  offered=candidate=null;
+  if(sessions.length)run.textContent='今すぐ確認';
   $('finance-approval').hidden=true;status.textContent=(checks?'再確認 '+checks+'回目　':'')+groups.map(g=>labels[g]+'　'+(results[g]==='review'?reviewReason(g):explain[results[g]]||'確認中')).join(' / ');
   $('finance-invite-section').hidden=!groups.every(g=>['same','sent','received'].includes(results[g]));
  }
@@ -80,7 +92,7 @@ export async function mountFinanceSync(app){
   timer=setTimeout(()=>sessions.forEach(s=>s.refresh()),180);
  }
  function stop(){
-  clearTimeout(timer);sessions.forEach(s=>s.stop());sessions=[];
+  candidate=null;clearTimeout(timer);sessions.forEach(s=>s.stop());sessions=[];
   localStorage.setItem(flag,'off');
   if(localStorage.getItem(flag)!=='off')throw Error();
   $('finance-sync-stop').hidden=true;$('finance-sync-run').textContent='同期を開始';
@@ -90,6 +102,10 @@ export async function mountFinanceSync(app){
  async function start(){
   if(sessions.length){
    clearTimeout(timer);
+   if(offered&&!record.seed){
+    const raw=read('bundle');
+    candidate=raw===offered&&eligible(raw)?raw:null;
+   }
    checks++;
    status.textContent='再確認 '+checks+'回目　保存先を確認中です…';
    for(const session of sessions)await session.refresh();
@@ -115,13 +131,21 @@ export async function mountFinanceSync(app){
      if(get(k)!==raw)throw Error('state');
     }
     const session=connect({key:info.key,channel:info.channel+':'+group,relay:info.relay(group),
-     empty:raw=>empty(raw,group),validate:raw=>app.validate(raw,group),
+     empty:raw=>empty(raw,group)||(candidate===raw&&!record.seed&&get(':base')===null&&read(group)===candidate),validate:raw=>app.validate(raw,group),
      notify(result){results[group]=result;render()},
      local:{
       seed:record.seed,
       read(){if(localStorage.getItem(flag)!==info.channel)throw Error();return read(group)},
       canApply:()=>localStorage.getItem(flag)===info.channel&&app.canApply(),
-      acceptFirst:()=>confirm(labels[group]+'を、この画面の空のデータへ取り込みますか？'),
+      acceptFirst:remote=>{
+       const prior=read(group);
+       if(empty(prior,group))return confirm(labels[group]+'を、この画面の空のデータへ取り込みますか？');
+       if(prior!==candidate||record.seed||!eligible(prior)||get(':base')!==null)return false;
+       candidate=null;
+       const c=remote.fixedCosts.contracts.length,a=remote.assetData.assets.length;
+       if(!c&&!a)return false;
+       return confirm('iPhoneの保存版：契約'+c+'件・資産'+a+'件。\nこの端末の契約1件と設定を保存版で置き換えます。受信直前の控えはこの端末に残ります。\n一括バックアップを保存し、件数を確認しましたか？ OKで取り込みます。');
+      },
       apply:raw=>app.apply(group,raw),
       pending:()=>get(':pending')!==null&&get(':pending')!=='false',
       setPending:v=>set(':pending',v),
