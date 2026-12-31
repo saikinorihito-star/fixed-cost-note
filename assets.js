@@ -327,7 +327,7 @@ function installTrendSelection(){
     if(!ready)return false;
     try{
       if(localStorage.getItem(KEY)!==lastStored){ready=false;$('assets-warning').hidden=false;return false;}
-      const serialized=JSON.stringify(data);localStorage.setItem(KEY,serialized);if(localStorage.getItem(KEY)!==serialized)throw Error();lastStored=serialized;$('assets-warning').hidden=true;return true;
+      const serialized=JSON.stringify(data);localStorage.setItem(KEY,serialized);if(localStorage.getItem(KEY)!==serialized)throw Error();lastStored=serialized;window.dispatchEvent(new Event('finance-personal-saved'));$('assets-warning').hidden=true;return true;
     }catch(err){$('assets-warning').hidden=false;return false;}
   }
   function notify(msg){const t=$('toast');t.textContent=msg;t.hidden=false;setTimeout(()=>{if(t.textContent===msg)t.hidden=true;},3200);}
@@ -1192,11 +1192,50 @@ function installCombinedBackup(){
       const previousCost=next.cost?localStorage.getItem(fixed.key):null,previousAsset=next.asset?localStorage.getItem(KEY):null;
       if(!confirm(label+'を復元します。\nバックアップ内：'+counts+'\n対象の現在データは、履歴や種類設定も含めて置き換わります。\n復元前の一括バックアップは保存済みですか？'))return;
       if((next.cost&&localStorage.getItem(fixed.key)!==previousCost)||(next.asset&&localStorage.getItem(KEY)!==previousAsset))throw Error('確認中に別画面でデータが変更されました。再読み込みしてから復元してください。');
-      if(!saveBoth(next))return;
-      notify(label+'の復元が完了しました。');
+      if(!saveBoth(next))return;window.dispatchEvent(new Event('finance-personal-saved'));
+      if(next.cost&&next.asset)localStorage.removeItem('finance-receiving-v1');notify(label+'の復元が完了しました。');
     }catch(err){alert('復元できませんでした。\n'+err.message);}
     finally{if(!locked)setBusy(false);}
   });
+
+  if($('finance-sync')) {
+    const encode=(cost,asset)=>JSON.stringify({format:FORMAT,version:1,fixedCosts:cost,assetData:asset});
+    const pristine=encode(fixed.freshState(),validate({version:1,assets:[]}));
+    const guard='finance-receiving-v1';
+    function readBundle(){
+      if(locked||busy||localStorage.getItem(guard)||!$('assets-warning').hidden||!$('storage-warning').hidden)throw Error();
+      return encode(fixed.read(),readAssets());
+    }
+    function normalize(raw){
+      const obj=JSON.parse(raw);
+      if(obj.format!==FORMAT||obj.version!==1)throw Error();
+      const n=decode(obj);
+      if(encode(n.cost,n.asset)!==raw)throw Error();
+      return raw;
+    }
+    function canApply(){
+      return !locked&&!busy&&!document.querySelector('.modal-overlay:not([hidden]),input:focus,textarea:focus,select:focus') &&
+        !document.querySelector('#history-csv-file')?.files?.length;
+    }
+    function apply(group,raw){
+      const next=decode(JSON.parse(normalize(raw))),prior=readBundle();
+      if(!canApply())throw Error();
+      const key='finance-before-v1';
+      localStorage.setItem(key,prior);
+      if(localStorage.getItem(key)!==prior||readBundle()!==prior)throw Error();
+      localStorage.setItem(guard,'1');
+      if(localStorage.getItem(guard)!=='1')throw Error();
+      try{if(!saveBoth(next))throw Error()}catch(err){
+        if(!locked&&encode(fixed.read(),readAssets())===prior)localStorage.removeItem(guard);
+        throw err;
+      }
+      if(encode(fixed.read(),readAssets())!==raw)throw Error();
+      localStorage.removeItem(guard);
+    }
+    import('./finance-sync-ui.mjs').then(m=>m.mountFinanceSync({
+      read:readBundle,validate:normalize,empty:raw=>raw===pristine,canApply,apply
+    })).catch(()=>{$('finance-sync-status').textContent='同期機能を読み込めません。端末の記録は保持しています。'});
+  }
   setBusy(false);
 }
   renderAssets();
@@ -1207,3 +1246,4 @@ function installCombinedBackup(){
   installQuick();
   installTrendSelection();
 })();
+

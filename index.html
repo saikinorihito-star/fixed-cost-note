@@ -246,7 +246,7 @@
     .composition-date{margin:10px 0;font-variant-numeric:tabular-nums}
     #assets-portfolio-donut .btn,#assets-trend-detail .btn{margin-top:8px}
   </style>
-</head>
+<style>#finance-sync{overflow-wrap:anywhere}#finance-sync button{margin:6px 0;white-space:normal}#finance-sync summary{cursor:pointer}#finance-sync [hidden]{display:none!important}#finance-sync-status{color:#b5c6ff}</style></head>
 <body class="assets-mode">
   <header class="top"><div class="wrap top-inner"><div><div class="eyebrow">PRIVATE FINANCE TOOL</div><h1>固定費・資産ノート</h1><p class="subbrand">資産と固定費を、シンプルに管理。</p></div><div class="top-mark" aria-hidden="true">¥</div></div></header>
   <main class="wrap main">
@@ -275,9 +275,9 @@
       <div class="section-head"><h2>カテゴリーの設定</h2></div>
       <div class="card"><div id="category-settings"></div><div style="height:12px"></div><div class="field"><label for="new-category">カテゴリーを追加</label><div class="button-row"><input id="new-category" class="input" placeholder="例：仕事・学習" maxlength="40" style="flex:1;min-width:160px"><button class="btn primary" data-action="add-category">追加</button></div></div></div>
       <div class="section-head"><h2>バックアップ・復元</h2></div>
-      <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。別端末への自動同期はありません。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
+      <div class="card"><p class="privacy">固定費と資産をまとめて保存できます。暗号化同期は資産の設定で開始できます。</p><div class="button-row"><button type="button" class="btn primary" data-backup-action="export" disabled>⬇ 一括バックアップ保存</button><button type="button" class="btn soft" data-backup-action="import" disabled>⬆ バックアップ復元</button></div><input id="import-file" type="file" accept=".json,application/json" hidden><p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p></div>
       <div class="section-head"><h2>プライバシー</h2></div>
-      <div class="card privacy">銀行口座・クレジットカードとは連携しません。請求メールの読み取りや外部への送信、アクセス解析も行いません。保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.16.2 ・ 記録・復元の安定性改善</p></div>
+      <div class="card privacy">銀行口座・クレジットカードとは連携しません。同期を有効にした場合は暗号化した記録をSupabaseへ送信します。端末内の保存内容は暗号化されていないため、端末の画面ロックを使用してください。アラートはアプリを開いたときにのみ表示されます。<p style="margin-bottom:0">バージョン 1.17.0 ・ 任意の暗号化同期</p></div>
     </section>
   
     <section id="assets-screen" hidden>
@@ -392,7 +392,34 @@
         <p class="help">固定費・資産の両方と変更履歴、過去の資産推移、種類・カテゴリー設定を1つのJSONに保存します。旧版の個別バックアップも復元できます（対象側だけ置き換えます）。</p><p class="help">バックアップは暗号化されていません。安全な場所に保存してください。</p>
       </div>
 </div></details>
-        <details class="simple-settings-group"><summary>過去の資産データをCSVで取込<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>過去の資産データをCSVで取込</h2></div>
+        <details id="finance-sync" class="simple-settings-group"><summary>iPhone・Macの暗号化同期（試用）<span aria-hidden="true">›</span></summary><div class="simple-settings-content">
+<p class="help">先に両端末で一括バックアップを保存してください。同期を開始すると固定費・資産額・履歴・メモ・種類設定をまとめて端末内で暗号化し、Supabaseに保存します。起動・画面復帰・保存時に同期します。両方で変更すると停止します。受信直前の1回分は端末に残ります。控えは暗号化されません。</p>
+<p id="finance-sync-status" role="status">未設定です。</p>
+          <div id="finance-sync-new">
+            <button type="button" class="btn soft" id="finance-prepare">元の端末で登録IDを作る</button>
+            <details><summary>別の端末で受け取る</summary>
+              <p class="explain">登録ファイルを保存して元の端末に渡します。元の端末で作った招待ファイルをここで選びます。</p>
+              <button type="button" class="btn soft" id="finance-card">登録ファイルを保存</button>
+              <p id="finance-card-number"></p>
+              <button type="button" class="btn soft" id="finance-join">招待ファイルを選ぶ</button>
+              <input type="file" id="finance-invite-file" hidden accept=".json,application/json">
+            </details>
+          </div>
+          <div id="finance-sync-known" hidden>
+            <p>登録ID <code id="finance-sync-code" style="overflow-wrap:anywhere;user-select:all"></code></p>
+            <p id="finance-approval" class="explain">登録IDだけを開発チャットに送ってください。承認後に同期を開始します。</p>
+            <button type="button" class="btn soft" id="finance-sync-run">同期を開始</button>
+            <button type="button" class="btn soft" id="finance-sync-stop" hidden>この画面で停止</button>
+            <details id="finance-invite-section" hidden><summary>別の端末を追加</summary>
+              <p class="explain">相手の登録ファイルを選び、両画面の照合番号を確認します。ご自身の端末だけを追加してください。</p>
+              <button type="button" class="btn soft" id="finance-pick-card">相手の登録ファイルを選ぶ</button>
+              <input type="file" id="finance-card-file" hidden accept=".json,application/json">
+            </details>
+          </div>
+          <button type="button" class="btn soft" id="finance-sync-backup">受信直前の控えを保存</button>
+          <p class="notice">暗号鍵を保存するため元のホーム画面とサイトデータを残してください。全件消去、暗号化された保存版の欠損や容量上限、編集中は同期が止まる場合があります。</p>
+        </div></details>
+<details class="simple-settings-group"><summary>過去の資産データをCSVで取込<span aria-hidden="true">›</span></summary><div class="simple-settings-content">      <div class="section-head"><h2>過去の資産データをCSVで取込</h2></div>
       <div class="card">
         <p class="help">他のアプリのCSVから過去の総資産・種類別・個別資産を登録します。資産が0件の場合は、当月の内訳から現在の資産も初期登録できます。固定費は変更しません。</p>
         <div class="field" style="margin-top:12px"><label for="history-csv-file">過去データのCSVファイル</label><input class="input" type="file" id="history-csv-file" accept=".csv,text/csv"></div>
@@ -547,7 +574,7 @@
       }
       let lastStored=null;
       try{lastStored=localStorage.getItem(KEY);if(lastStored!==null)state=validate(JSON.parse(lastStored));}catch(e){storageReady=false;el('storage-warning').hidden=false;console.warn('Storage initialization failed',e);}
-      const persist = () => {if(!storageReady)return false;try{if(localStorage.getItem(KEY)!==lastStored){storageReady=false;el('storage-warning').hidden=false;return false;}const serialized=JSON.stringify(state);localStorage.setItem(KEY,serialized);if(localStorage.getItem(KEY)!==serialized)throw Error();lastStored=serialized;el('storage-warning').hidden=true;return true;}catch(e){el('storage-warning').hidden=false;return false;}};
+      const persist = () => {if(!storageReady)return false;try{if(localStorage.getItem(KEY)!==lastStored){storageReady=false;el('storage-warning').hidden=false;return false;}const serialized=JSON.stringify(state);localStorage.setItem(KEY,serialized);if(localStorage.getItem(KEY)!==serialized)throw Error();lastStored=serialized;window.dispatchEvent(new Event('finance-personal-saved'));el('storage-warning').hidden=true;return true;}catch(e){el('storage-warning').hidden=false;return false;}};
        // Do not claim a change was saved if the browser rejects local storage.
        const snapshotState = () => JSON.parse(JSON.stringify(state));
        const commitChange = (previous,message) => {
@@ -624,7 +651,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('edit-modal').hidden)closeModal();});
       window.addEventListener('focus',render);document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});
       window.fixedCostBackupBridge=Object.freeze({
-        key:KEY,
+        key:KEY,freshState,
         read(){if(!storageReady||localStorage.getItem(KEY)!==lastStored)throw Error('固定費データが未読込、または別画面で更新されています。再読み込みしてから保存してください。');return validate(snapshotState());},
         validate,
         adopt(next){if(!el('edit-modal').hidden)closeModal();state=next;lastStored=JSON.stringify(next);storageReady=true;el('storage-warning').hidden=true;render();}
@@ -632,6 +659,7 @@
       render();
     })();
   </script>
-  <script src="assets.js?v=1162-storage" defer></script>
+  <script src="assets.js?v=1170-sync" defer></script>
 </body>
 </html>
+
