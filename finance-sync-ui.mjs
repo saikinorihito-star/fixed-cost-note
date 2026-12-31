@@ -44,8 +44,25 @@ export async function mountFinanceSync(app){
  const empty=(raw,group)=>app.empty(raw);
  const explain={waiting:'元の端末からの保存待ち',same:'同期済み',sent:'送信・再確認済み',received:'受信・保存済み',editing:'入力画面を閉じると再確認します',conflict:'両端末で変更あり・停止',review:'内容の違い・全件削除・送信未確認のため停止',missing:'保存版が見つかりません',rollback:'保存版の不整合・停止',blocked:'通信・保存・データの検査で停止',unconfirmed:'送信結果を確認できません',changed:'変更を再確認します',size:'1版の容量上限を超えています',limit:'保存容量上限・停止',denied:'登録IDの承認待ち','local-unconfirmed':'端末保存の確認ができません'};
  function failure(){status.textContent='処理できませんでした。元のデータ・控えを残してください。'}
+ let checks=0;
+ function reviewReason(g){
+  try{
+   const prefix='finance-note-sync-v1:'+info.channel+':'+g;
+   const pending=localStorage.getItem(prefix+':pending');
+   if(pending!==null&&pending!=='false')return '前回の送信結果を確認できないため停止しました。';
+   if(!record.seed&&localStorage.getItem(prefix+':base')===null){
+    const raw=read(g);
+    if(empty(raw,g))return '初回受信は未完了です。確認画面で取り込みを許可しなかった場合は、今すぐ確認を押してください。';
+    const {fixedCosts:f,assetData:a}=JSON.parse(raw);
+    const n=a.snapshots.length+a.monthlyManual.length+a.typeMonthly.length+a.typeAuto.length+Number(a.startBaseline!=null);
+    const counts='この端末に契約'+f.contracts.length+'件・資産'+a.assets.length+'件・推移や開始記録'+n+'件。';
+    return counts+(n||f.contracts.length||a.assets.length?'記録を保護するため初回受信を停止しました。':'設定が初期状態と異なるため初回受信を停止しました。')+' 上書きしていません。';
+   }
+  }catch{}
+  return '保存内容または送信状態を確認できないため停止しました。';
+ }
  function render(){
-  $('finance-approval').hidden=true;status.textContent=groups.map(g=>labels[g]+'　'+(explain[results[g]]||'確認中')).join(' / ');
+  $('finance-approval').hidden=true;status.textContent=(checks?'再確認 '+checks+'回目　':'')+groups.map(g=>labels[g]+'　'+(results[g]==='review'?reviewReason(g):explain[results[g]]||'確認中')).join(' / ');
   $('finance-invite-section').hidden=!groups.every(g=>['same','sent','received'].includes(results[g]));
  }
  async function show(){
@@ -71,7 +88,14 @@ export async function mountFinanceSync(app){
   status.textContent='この画面の同期を停止しました。端末・保存先の記録は残っています。';
  }
  async function start(){
-  if(starting)return;if(sessions.length){refresh();return}
+  if(sessions.length){
+   clearTimeout(timer);
+   checks++;
+   status.textContent='再確認 '+checks+'回目　保存先を確認中です…';
+   for(const session of sessions)await session.refresh();
+   return;
+  }
+  if(starting)return;
   starting=true;
   try{
    if(!info)throw Error();
@@ -80,7 +104,7 @@ export async function mountFinanceSync(app){
    groups.forEach(read);
    localStorage.setItem(flag,info.channel);
    if(localStorage.getItem(flag)!==info.channel)throw Error();
-   results={};render();
+   checks=0;results={};render();
    $('finance-sync-stop').hidden=false;$('finance-sync-run').textContent='今すぐ確認';
    // Stream-specific revision, AEAD context and backup. A write failure in one cannot erase another.
    for(const group of groups){
@@ -147,7 +171,7 @@ export async function mountFinanceSync(app){
    if(!confirm('相手の照合番号と一致しますか？\n'+number+'\n自分の端末の番号と比較してください。'))return;
    const wrapped=await invite(record,identity.pair,key);
    download('finance-invite',{type:'finance-invite-v1',number,auth:b64(wrapped.auth),content:b64(wrapped.content)});
-   status.textContent='招待ファイルを相手の端末のカレンダーで開いてください。';
+   status.textContent='招待ファイルを相手の端末の固定費・資産ノートで開いてください。';
   }catch{failure()}
  };
  task('finance-join',()=>{$('finance-invite-file').value='';$('finance-invite-file').click()});
